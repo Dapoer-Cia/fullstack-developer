@@ -1,14 +1,10 @@
-const WHATSAPP_HELP_NUMBER =
-  process.env.NEXT_PUBLIC_WHATSAPP_NUMBER?.replace(/\D/g, "") || "";
+import Reveal from "./Reveal";
+import { getWhatsappHref } from "@/lib/whatsapp";
 
 const HELP_MESSAGE =
   "Halo Bu Eka (Dapoer Cia), saya membutuhkan bantuan untuk pemesanan Onde Ketawa Unyil.";
 
-const HELP_WHATSAPP_HREF = WHATSAPP_HELP_NUMBER
-  ? `https://wa.me/${WHATSAPP_HELP_NUMBER}?text=${encodeURIComponent(
-      HELP_MESSAGE
-    )}`
-  : `https://wa.me/?text=${encodeURIComponent(HELP_MESSAGE)}`;
+const HELP_WHATSAPP_HREF = getWhatsappHref(HELP_MESSAGE);
 
 const STEPS = [
   {
@@ -96,7 +92,7 @@ export default function OrderingGuide() {
       <div className="dc-guide__ring-right" aria-hidden="true" />
 
       <div className="dc-guide__panel">
-        <div className="dc-guide__header">
+        <Reveal className="dc-guide__header" variant="up">
           <span className="dc-guide__eyebrow">
             <svg
               width="14"
@@ -124,11 +120,17 @@ export default function OrderingGuide() {
             Ibu dan Bapak tidak perlu install aplikasi tambahan. Cukup gunakan
             WhatsApp yang sudah biasa dipakai setiap hari.
           </p>
-        </div>
+        </Reveal>
 
         <div className="dc-guide__grid">
-          {STEPS.map((step) => (
-            <article key={step.number} className="dc-step-card">
+          {STEPS.map((step, index) => (
+            <Reveal
+              as="article"
+              key={step.number}
+              className="dc-step-card"
+              variant="up"
+              delay={index * 90}
+            >
               <div className="dc-step-card__top">
                 <span className="dc-step-card__num">{step.number}</span>
                 <span className="dc-step-card__icon">{step.icon}</span>
@@ -136,11 +138,11 @@ export default function OrderingGuide() {
 
               <h3 className="dc-step-card__title">{step.title}</h3>
               <p className="dc-step-card__desc">{step.description}</p>
-            </article>
+            </Reveal>
           ))}
         </div>
 
-        <div className="dc-guide__assist">
+        <Reveal className="dc-guide__assist" variant="up" delay={120}>
           <div className="dc-guide__assist-left">
             <svg
               className="dc-guide__assist-icon"
@@ -172,7 +174,7 @@ export default function OrderingGuide() {
             <span>Hubungi Bantuan Bu Eka</span>
             <span aria-hidden="true">&rsaquo;</span>
           </a>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

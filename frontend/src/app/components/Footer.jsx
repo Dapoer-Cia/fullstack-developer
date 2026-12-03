@@ -2,21 +2,13 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Reveal from "./Reveal";
+import { getWhatsappHref } from "@/lib/whatsapp";
 
-/*
- * Configurable contact and social placeholders matching the design reference.
- * External URLs default to safe in-page anchors until verified business handles
- * and phone numbers are supplied via environment configuration.
- */
 const CONTACT_CONFIG = {
   whatsappDisplay:
     process.env.NEXT_PUBLIC_WHATSAPP_DISPLAY || "0823 - 1267 - 7711",
-  whatsappHref: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER
-    ? `https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER.replace(
-        /\D/g,
-        ""
-      )}`
-    : "#order",
+  whatsappHref: getWhatsappHref(),
   phoneDisplay: process.env.NEXT_PUBLIC_PHONE_DISPLAY || "(021) 889 - 0011",
   phoneHref: process.env.NEXT_PUBLIC_PHONE_NUMBER
     ? `tel:${process.env.NEXT_PUBLIC_PHONE_NUMBER}`
@@ -27,26 +19,24 @@ const CONTACT_CONFIG = {
 };
 
 const COMPANY_LINKS = [
-  { label: "About us", href: "#story" },
-  { label: "Blog", href: "#story" },
-  { label: "Contact us", href: "#contact" },
-  { label: "Pricing", href: "#order" },
-  { label: "Testimonials", href: "#testimonials" },
+  { label: "Tentang Kami", href: "#story" },
+  { label: "Testimoni", href: "#testimonials" },
+  { label: "Cara Pesan", href: "#ordering-guide" },
+  { label: "Pesan Sekarang", href: "#order" },
+  { label: "Kontak", href: "#contact" },
 ];
 
 const SUPPORT_LINKS = [
-  { label: "Help center", href: "#ordering-guide" },
-  { label: "Terms of service", href: "#contact" },
-  { label: "Legal", href: "#contact" },
-  { label: "Privacy policy", href: "#contact" },
-  { label: "Status", href: "#order" },
+  { label: "Panduan Pemesanan", href: "#ordering-guide" },
+  { label: "Minimal Order", href: "#order" },
+  { label: "Tanya via WhatsApp", href: CONTACT_CONFIG.whatsappHref },
+  { label: "Hubungi Kami", href: "#contact" },
 ];
 
 const LEGAL_LINKS = [
-  { label: "Terms & Conditions", href: "#contact" },
-  { label: "Privacy Policy", href: "#contact" },
-  { label: "Sitemap", href: "#" },
-  { label: "Disclaimer", href: "#contact" },
+  { label: "Kebijakan Privasi", href: "#contact" },
+  { label: "Syarat & Ketentuan", href: "#contact" },
+  { label: "Kontak", href: "#contact" },
 ];
 
 export default function Footer() {
@@ -65,51 +55,14 @@ export default function Footer() {
       {/* White Contact Strip */}
       <div className="dc-contact-strip">
         <div className="dc-contact-strip__inner">
-          <a href="#" className="dc-brand" aria-label="Dapoer Cia">
-            <svg
-              className="dc-brand__icon"
-              viewBox="0 0 56 50"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path
-                d="M15.5 26.5C10.8 26.2 7.5 22.8 7.5 18.5C7.5 14.1 11.1 10.8 15.6 11C17.4 6.6 22.2 4 28 4C33.8 4 38.6 6.6 40.4 11C44.9 10.8 48.5 14.1 48.5 18.5C48.5 22.8 45.2 26.2 40.5 26.5L39.2 31.5M16.8 31.5L15.5 26.5"
-                stroke="currentColor"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <ellipse
-                cx="28"
-                cy="26.8"
-                rx="4.8"
-                ry="2.2"
-                fill="currentColor"
-              />
-              <path
-                d="M11.5 42.5C12.8 33.4 19.6 28 28 28C36.4 28 43.2 33.4 44.5 42.5H11.5Z"
-                fill="currentColor"
-              />
-              <path
-                d="M16.2 39.8C17.4 34.8 21.2 31.8 25.4 31.2"
-                stroke="#FFFFFF"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-              />
-              <rect
-                x="7.5"
-                y="42.2"
-                width="41"
-                height="3.8"
-                rx="1.9"
-                fill="currentColor"
-              />
-            </svg>
-            <span className="dc-brand__text">
-              <span className="dc-brand__title">Dapoer</span>
-              <span className="dc-brand__subtitle">Cia</span>
-            </span>
+          <a href="#top" className="dc-brand" aria-label="Dapoer Cia">
+            <Image
+              src="/images/logo-dapoer-cia.png"
+              alt="Dapoer Cia"
+              width={181}
+              height={73}
+              className="dc-brand__logo"
+            />
           </a>
 
           <a href={CONTACT_CONFIG.whatsappHref} className="dc-contact-item">
@@ -215,15 +168,15 @@ export default function Footer() {
           alt=""
           width={414}
           height={424}
-          loading="eager"
+          sizes="(max-width: 600px) 210px, (max-width: 1200px) 280px, 390px"
           aria-hidden="true"
           className="dc-footer__watermark"
         />
 
-        <div className="dc-footer__inner">
+        <Reveal className="dc-footer__inner" variant="up">
           <div className="dc-footer__top">
             <div>
-              <h2 className="dc-footer__heading">Company</h2>
+              <h2 className="dc-footer__heading">Jelajahi</h2>
               <ul className="dc-footer__list">
                 {COMPANY_LINKS.map((item) => (
                   <li key={item.label}>
@@ -236,7 +189,7 @@ export default function Footer() {
             </div>
 
             <div>
-              <h2 className="dc-footer__heading">Support</h2>
+              <h2 className="dc-footer__heading">Bantuan</h2>
               <ul className="dc-footer__list">
                 {SUPPORT_LINKS.map((item) => (
                   <li key={item.label}>
@@ -249,7 +202,7 @@ export default function Footer() {
             </div>
 
             <div>
-              <h2 className="dc-footer__heading">Stay up to date</h2>
+              <h2 className="dc-footer__heading">Info Terbaru</h2>
               <form
                 className="dc-newsletter"
                 onSubmit={handleNewsletterSubmit}
@@ -262,8 +215,8 @@ export default function Footer() {
                     setEmail(e.target.value);
                     if (submitted) setSubmitted(false);
                   }}
-                  placeholder="Your email address"
-                  aria-label="Your email address"
+                  placeholder="alamat@email.com"
+                  aria-label="Alamat email"
                   className="dc-newsletter__input"
                 />
                 <button
@@ -297,7 +250,7 @@ export default function Footer() {
 
           <div className="dc-footer__bottom">
             <p className="dc-footer__copyright">
-              &copy; 2021 Onde-onde. All rights reserved
+              &copy; 2026 Dapoer Cia. All rights reserved
             </p>
 
             <nav className="dc-footer__legal" aria-label="Tautan hukum">
@@ -315,7 +268,7 @@ export default function Footer() {
               ))}
             </nav>
           </div>
-        </div>
+        </Reveal>
       </footer>
     </div>
   );

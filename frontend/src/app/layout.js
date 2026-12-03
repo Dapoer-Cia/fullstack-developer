@@ -19,12 +19,19 @@ export const metadata = {
     "Onde Ketawa Unyil Dapoer Cia — Camilan klasik kualitas premium, renyah dan gurih tanpa pengawet. Pesan mudah via WhatsApp.",
 };
 
+const JS_FLAG_SCRIPT =
+  "document.documentElement.classList.add('js');";
+
 export default function RootLayout({ children }) {
   return (
     <html
       lang="id"
+      suppressHydrationWarning
       className={`${poppins.variable} ${inter.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: JS_FLAG_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

@@ -1,63 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 
 const NAV_ITEMS = [
-  { label: "ABOUT US", href: "#story" },
-  { label: "FIND US", href: "#contact" },
-  { label: "ALL CAMPAIGNS", href: "#order" },
+  { label: "TENTANG KAMI", href: "#story" },
+  { label: "TESTIMONI", href: "#testimonials" },
+  { label: "CARA PESAN", href: "#ordering-guide" },
 ];
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+
+    const onScroll = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        setScrolled(window.scrollY > 8);
+      });
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   return (
-    <header className="dc-navbar">
+    <header className={`dc-navbar${scrolled ? " is-scrolled" : ""}`}>
       <div className="dc-navbar__inner">
-        <a href="#" className="dc-brand" aria-label="Dapoer Cia Beranda">
-          <svg
-            className="dc-brand__icon"
-            viewBox="0 0 56 50"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            {/* Chef's toque outline */}
-            <path
-              d="M15.5 26.5C10.8 26.2 7.5 22.8 7.5 18.5C7.5 14.1 11.1 10.8 15.6 11C17.4 6.6 22.2 4 28 4C33.8 4 38.6 6.6 40.4 11C44.9 10.8 48.5 14.1 48.5 18.5C48.5 22.8 45.2 26.2 40.5 26.5L39.2 31.5M16.8 31.5L15.5 26.5"
-              stroke="currentColor"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {/* Cloche top knob */}
-            <ellipse cx="28" cy="26.8" rx="4.8" ry="2.2" fill="currentColor" />
-            {/* Cloche dome */}
-            <path
-              d="M11.5 42.5C12.8 33.4 19.6 28 28 28C36.4 28 43.2 33.4 44.5 42.5H11.5Z"
-              fill="currentColor"
-            />
-            {/* Subtle highlight arc on left side of dome */}
-            <path
-              d="M16.2 39.8C17.4 34.8 21.2 31.8 25.4 31.2"
-              stroke="#FFFFFF"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-            />
-            {/* Cloche base platter */}
-            <rect
-              x="7.5"
-              y="42.2"
-              width="41"
-              height="3.8"
-              rx="1.9"
-              fill="currentColor"
-            />
-          </svg>
-          <span className="dc-brand__text">
-            <span className="dc-brand__title">Dapoer</span>
-            <span className="dc-brand__subtitle">Cia</span>
-          </span>
+        <a href="#top" className="dc-brand" aria-label="Dapoer Cia Beranda">
+          <Image
+            src="/images/logo-dapoer-cia.png"
+            alt="Dapoer Cia"
+            width={181}
+            height={73}
+            priority
+            className="dc-brand__logo"
+          />
         </a>
 
         <div className="dc-navbar__right">
@@ -75,9 +59,9 @@ export default function Navbar() {
 
           <div className="dc-navbar__actions">
             <a
-              href="#story"
+              href="/login"
               className="dc-icon-circle"
-              aria-label="Profil dan cerita Dapoer Cia"
+              aria-label="Masuk ke akun Dapoer Cia"
             >
               <svg
                 width="17"
@@ -96,9 +80,9 @@ export default function Navbar() {
             </a>
 
             <a
-              href="#order"
+              href="/login"
               className="dc-icon-circle"
-              aria-label="Pesan produk Dapoer Cia"
+              aria-label="Masuk untuk memesan produk Dapoer Cia"
             >
               <span className="dc-icon-circle__badge" aria-hidden="true" />
               <svg
@@ -122,6 +106,7 @@ export default function Navbar() {
               className="dc-navbar__menu-toggle"
               aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
               aria-expanded={mobileOpen}
+              aria-controls="dc-mobile-menu"
               onClick={() => setMobileOpen((prev) => !prev)}
             >
               <svg
@@ -146,7 +131,11 @@ export default function Navbar() {
       </div>
 
       {mobileOpen && (
-        <nav className="dc-navbar__mobile-drawer" aria-label="Menu seluler">
+        <nav
+          id="dc-mobile-menu"
+          className="dc-navbar__mobile-drawer"
+          aria-label="Menu seluler"
+        >
           {NAV_ITEMS.map((item) => (
             <a
               key={item.label}
@@ -157,6 +146,13 @@ export default function Navbar() {
               {item.label}
             </a>
           ))}
+          <a
+            href="#order"
+            className="dc-navbar__mobile-cta"
+            onClick={() => setMobileOpen(false)}
+          >
+            Pesan Sekarang
+          </a>
         </nav>
       )}
     </header>

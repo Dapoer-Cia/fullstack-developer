@@ -1,0 +1,10 @@
+# Local source assets (design references) — not part of the deployed app
+/asset gambar/
+
+# Dependencies
+node_modules/
+
+# OS / logs
+.DS_Store
+Thumbs.db
+*.log
