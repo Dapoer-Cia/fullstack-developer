@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Reveal from "./Reveal";
 
 export default function CustomerStory() {
   return (
@@ -18,33 +19,32 @@ export default function CustomerStory() {
       </div>
 
       <div className="dc-story__panel">
-        <div className="dc-story__content">
+        <Reveal className="dc-story__content" variant="left">
           <h2 id="customer-story-heading" className="dc-story__title">
-            Real Stories from
+            Cerita di Balik
             <br />
-            Real Customers
+            Onde Ketawa Unyil
           </h2>
 
           <p className="dc-story__text">
-            Get inspired by these stories.Get inspired by these stories. Get
-            inspired by these stories.Get inspired by these stories. Get
-            inspired by these stories.Get inspired by these stories.Get inspired
-            by these stories.Get inspired by these stories.Get inspired by these
-            stories. Get inspired by these stories.Get inspired by these
-            stories.Get inspired by these stories.Get inspired by these
-            stories.Get inspired by these stories.
+            Dapoer Cia lahir dari resep keluarga Bu Eka Rahayu: onde ketawa
+            unyil yang renyah di luar, lembut di dalam, dengan isian kacang yang
+            tidak terlalu manis. Setiap pouch dibuat dalam batch kecil dan
+            digoreng segar saat dipesan, tanpa pengawet. Dari dapur rumahan,
+            kini menemani momen kumpul keluarga di seluruh Indonesia.
           </p>
-        </div>
+        </Reveal>
 
-        <div className="dc-story__media">
+        <Reveal className="dc-story__media" variant="right" delay={120}>
           <Image
-            src="/images/Background.png"
+            src="/images/ibu-eka-card.png"
             alt="Ibu Eka Rahayu — Pendiri & Juru Masak Utama Dapoer Cia"
-            width={469}
-            height={460}
+            width={501}
+            height={492}
+            sizes="(max-width: 960px) 100vw, 501px"
             className="dc-story__img"
           />
-        </div>
+        </Reveal>
       </div>
     </section>
   );

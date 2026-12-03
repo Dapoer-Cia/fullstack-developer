@@ -1,13 +1,6 @@
-"use client";
-
-import { useState } from "react";
 import Image from "next/image";
 
-const SLIDE_COUNT = 4;
-
 export default function Hero() {
-  const [activeSlide, setActiveSlide] = useState(1);
-
   return (
     <section className="dc-hero" aria-labelledby="hero-heading">
       <div className="dc-hero__bg-left" aria-hidden="true" />
@@ -15,39 +8,22 @@ export default function Hero() {
 
       <div className="dc-hero__inner">
         <div className="dc-hero__content">
-          <h1 id="hero-heading" className="dc-hero__title">
+          <h1 id="hero-heading" className="dc-hero__title dc-rise">
             Dapoer Cia
           </h1>
 
-          <p className="dc-hero__desc">
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Urna id ut
-            velit convallis nec sit felis. Non non sagittis aenean enim tellus
-            erat semper. Enim a eros urna aliquam, tempor, tortor.
+          <p className="dc-hero__desc dc-rise" style={{ "--delay": "110ms" }}>
+            Onde ketawa unyil yang renyah di luar dan lembut di dalam. Digoreng
+            segar tanpa pengawet, pas untuk camilan keluarga sampai oleh-oleh.
           </p>
 
-          <a href="#order" className="dc-hero__cta">
+          <a
+            href="#order"
+            className="dc-hero__cta dc-rise"
+            style={{ "--delay": "220ms" }}
+          >
             ORDER NOW
           </a>
-
-          <div
-            className="dc-hero__dots"
-            role="tablist"
-            aria-label="Indikator slide hero"
-          >
-            {Array.from({ length: SLIDE_COUNT }).map((_, index) => (
-              <button
-                key={index}
-                type="button"
-                role="tab"
-                aria-selected={activeSlide === index}
-                aria-label={`Slide ${index + 1}`}
-                className={`dc-hero__dot${
-                  activeSlide === index ? " dc-hero__dot--active" : ""
-                }`}
-                onClick={() => setActiveSlide(index)}
-              />
-            ))}
-          </div>
         </div>
 
         <div className="dc-hero__visual">
@@ -58,6 +34,7 @@ export default function Hero() {
               width={462}
               height={564}
               priority
+              sizes="(max-width: 960px) 84vw, 462px"
               className="dc-hero__main-img"
             />
             <Image
@@ -66,6 +43,7 @@ export default function Hero() {
               width={536}
               height={697}
               aria-hidden="true"
+              sizes="(max-width: 960px) 40vw, 214px"
               className="dc-hero__secondary-img"
             />
           </div>

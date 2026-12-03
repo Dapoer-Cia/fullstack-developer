@@ -2,19 +2,12 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Reveal from "./Reveal";
+import { getWhatsappHref } from "@/lib/whatsapp";
 
 const PRODUCT_NAME = "Onde Ketawa Unyil Dapoer Cia";
 const PRICE_PER_POUCH = 15000;
 const MIN_QUANTITY = 2;
-
-/*
- * Configurable WhatsApp destination (set NEXT_PUBLIC_WHATSAPP_NUMBER in .env.local
- * using international digits, e.g. "6282312677711", once verified).
- * Defaults to empty string so WhatsApp opens with the pre-filled message without
- * hardcoding an unverified phone destination.
- */
-const WHATSAPP_CONTACT_NUMBER =
-  process.env.NEXT_PUBLIC_WHATSAPP_NUMBER?.replace(/\D/g, "") || "";
 
 function formatRupiah(amount) {
   return "Rp" + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -43,11 +36,7 @@ export default function OrderSection() {
     `Alamat Lengkap: `,
   ].join("\n");
 
-  const whatsappHref = WHATSAPP_CONTACT_NUMBER
-    ? `https://wa.me/${WHATSAPP_CONTACT_NUMBER}?text=${encodeURIComponent(
-        orderMessage
-      )}`
-    : `https://wa.me/?text=${encodeURIComponent(orderMessage)}`;
+  const whatsappHref = getWhatsappHref(orderMessage);
 
   return (
     <section
@@ -58,17 +47,18 @@ export default function OrderSection() {
       <div className="dc-order__ring-left" aria-hidden="true" />
 
       <div className="dc-order__inner">
-        <div className="dc-order__visual">
+        <Reveal className="dc-order__visual" variant="left">
           <Image
             src="/images/Dapoer Cia Onde Ketawa Unyil Packaging 1.png"
             alt="Kemasan Onde Ketawa Unyil Dapoer Cia Netto 100g"
             width={536}
             height={697}
+            sizes="(max-width: 960px) 340px, 536px"
             className="dc-order__pack-img"
           />
-        </div>
+        </Reveal>
 
-        <div className="dc-order__card">
+        <Reveal className="dc-order__card" variant="right" delay={100}>
           <div className="dc-order__header">
             <h2 id="order-section-heading" className="dc-order__label">
               Pilih Jumlah Pouch:
@@ -162,7 +152,7 @@ export default function OrderSection() {
               dinikmati bersama keluarga di rumah.
             </p>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   );
