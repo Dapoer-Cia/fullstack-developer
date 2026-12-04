@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 function GoogleIcon() {
   return (
@@ -34,14 +35,13 @@ function GoogleIcon() {
 }
 
 export default function LoginForm() {
+  const router = useRouter();
   const [notice, setNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    setNotice(
-      "Fitur masuk sedang disiapkan. Untuk sementara, pesan langsung via WhatsApp dari halaman utama."
-    );
+    router.push("/dashboard");
   };
 
   return (
@@ -78,7 +78,6 @@ export default function LoginForm() {
                 type="email"
                 name="email"
                 autoComplete="email"
-                required
                 placeholder="nama@email.com"
                 className="dc-login__input"
               />
@@ -91,7 +90,6 @@ export default function LoginForm() {
                   type={showPassword ? "text" : "password"}
                   name="password"
                   autoComplete="current-password"
-                  required
                   placeholder="Masukkan kata sandi"
                   className="dc-login__input dc-login__input--password"
                 />
@@ -165,9 +163,7 @@ export default function LoginForm() {
           <button
             type="button"
             className="dc-login__google"
-            onClick={() =>
-              setNotice("Masuk dengan Google akan segera tersedia.")
-            }
+            onClick={() => router.push("/dashboard")}
           >
             <GoogleIcon />
             <span>Lanjutkan dengan Google</span>
