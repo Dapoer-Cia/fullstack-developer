@@ -4343,3 +4343,365 @@ body {
     width: 100%;
   }
 }
+
+/* Pesanan */
+.dc-orders__heading {
+  margin-top: 4px;
+}
+
+.dc-orders__heading h2 {
+  font-size: 28px;
+}
+
+.dc-orders__heading p {
+  font-size: 14px;
+}
+
+.dc-orders__heading .dc-dash__month {
+  height: 50px;
+  padding: 0 20px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.dc-orders__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.dc-orders__summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 145px;
+  padding: 21px 24px;
+  border-radius: 15px;
+}
+
+.dc-orders__summary-card--pending {
+  background: #fff0ed;
+  color: #c94135;
+}
+
+.dc-orders__summary-card--done {
+  background: #eafaf3;
+  color: #008464;
+}
+
+.dc-orders__summary-card > span {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.dc-orders__summary-card > div {
+  display: flex;
+  align-items: center;
+  gap: 42px;
+}
+
+.dc-orders__summary-card strong {
+  font-size: 34px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.dc-orders__summary-card p {
+  margin: 0;
+  color: #667084;
+  font-size: 15px;
+}
+
+.dc-orders__list {
+  min-width: 0;
+  padding: 21px 24px 10px;
+  border-radius: 15px;
+  background: #fff;
+}
+
+.dc-orders__list > h3 {
+  margin: 0 0 16px;
+  color: #292c34;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.dc-orders__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 21px;
+}
+
+.dc-orders__filters button {
+  min-height: 50px;
+  padding: 0 23px;
+  border: 1px solid #e4e6eb;
+  border-radius: 10px;
+  background: #fff;
+  color: #292c34;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.dc-orders__filters button:hover:not(.is-active) {
+  border-color: #d3d6dd;
+  background: #fafafb;
+}
+
+.dc-orders__filters button.is-active {
+  border-color: #c9443b;
+  background: #c9443b;
+  color: #fff;
+}
+
+.dc-orders__table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dc-orders__table {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: collapse;
+  color: #282b33;
+  font-size: 14px;
+  text-align: left;
+}
+
+.dc-orders__table thead {
+  background: #f5f6f8;
+}
+
+.dc-orders__table th {
+  height: 45px;
+  padding: 0 16px;
+  color: #657084;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dc-orders__table th:first-child {
+  border-radius: 13px 0 0 13px;
+}
+
+.dc-orders__table th:last-child {
+  border-radius: 0 13px 13px 0;
+}
+
+.dc-orders__table td {
+  height: 65px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #e9ebef;
+  white-space: nowrap;
+}
+
+.dc-orders__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dc-orders__table td:first-child strong,
+.dc-orders__table td:first-child small {
+  display: block;
+}
+
+.dc-orders__table td:first-child strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dc-orders__table td:first-child small {
+  margin-top: 4px;
+  color: #667084;
+  font-size: 12px;
+}
+
+.dc-orders__table td:nth-child(2) {
+  color: #667084;
+}
+
+.dc-orders__status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 25px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dc-orders__status--pending {
+  background: #fff0ed;
+  color: #c63830;
+}
+
+.dc-orders__status--done {
+  background: #eafaf3;
+  color: #008464;
+}
+
+.dc-orders__total {
+  font-weight: 600;
+}
+
+.dc-orders__action {
+  min-width: 110px;
+  min-height: 49px;
+  padding: 0 18px;
+  border: 1px solid #e4e6eb;
+  border-radius: 9px;
+  background: #fff;
+  color: #292c34;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.dc-orders__action:hover {
+  border-color: #d6d9e0;
+  background: #fafafb;
+}
+
+.dc-orders__action--primary {
+  border-color: #c9443b;
+  background: #c9443b;
+  color: #fff;
+}
+
+.dc-orders__action--primary:hover {
+  border-color: #ad342c;
+  background: #ad342c;
+  transform: translateY(-1px);
+}
+
+.dc-orders__empty {
+  height: 100px !important;
+  color: #667084;
+  text-align: center;
+}
+
+.dc-orders__footnote {
+  margin: 10px 0 0;
+  color: #667084;
+  font-size: 13px;
+}
+
+.dc-orders__overlay {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(24, 27, 34, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.dc-orders__dialog {
+  position: relative;
+  width: min(100%, 460px);
+  padding: 28px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 20px 70px rgba(18, 22, 32, 0.2);
+}
+
+.dc-orders__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #e7e8ec;
+  border-radius: 50%;
+  background: #fff;
+  color: #616671;
+  cursor: pointer;
+}
+
+.dc-orders__dialog-label {
+  color: #818692;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.dc-orders__dialog h2 {
+  margin: 5px 0 20px;
+  font-size: 26px;
+}
+
+.dc-orders__dialog dl {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0 0 22px;
+}
+
+.dc-orders__dialog dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid #eceef1;
+  font-size: 13px;
+}
+
+.dc-orders__dialog dt {
+  color: #767b86;
+}
+
+.dc-orders__dialog dd {
+  margin: 0;
+  color: #292c34;
+  font-weight: 650;
+  text-align: right;
+}
+
+.dc-orders__dialog > .dc-orders__action {
+  width: 100%;
+}
+
+@media (max-width: 860px) {
+  .dc-orders__summary {
+    gap: 14px;
+  }
+
+  .dc-orders__summary-card > div {
+    gap: 20px;
+  }
+}
+
+@media (max-width: 720px) {
+  .dc-orders__heading .dc-dash__month {
+    align-self: flex-start;
+  }
+
+  .dc-orders__summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dc-orders__summary-card {
+    min-height: 120px;
+  }
+
+  .dc-orders__list {
+    padding: 18px 14px 12px;
+  }
+
+  .dc-orders__filters {
+    gap: 8px;
+  }
+
+  .dc-orders__filters button {
+    min-height: 42px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}

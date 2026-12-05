@@ -129,7 +129,7 @@ const ICONS = {
 const PRIMARY_NAV = [
   { label: "Beranda", icon: "home", href: "/dashboard", active: true },
   { label: "Pencatatan", icon: "notebook", href: "/dashboard/pencatatan" },
-  { label: "Pesanan", icon: "bag", href: "/dashboard" },
+  { label: "Pesanan", icon: "bag", href: "/dashboard/pesanan" },
   { label: "Laporan", icon: "chart", href: "/dashboard" },
 ];
 

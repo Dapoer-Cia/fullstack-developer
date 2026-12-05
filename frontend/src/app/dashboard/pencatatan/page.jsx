@@ -82,7 +82,7 @@ export default function PencatatanPage() {
           {[
             ["Beranda", "home", "/dashboard"],
             ["Pencatatan", "notebook", "/dashboard/pencatatan"],
-            ["Pesanan", "bag", "/dashboard"],
+            ["Pesanan", "bag", "/dashboard/pesanan"],
             ["Laporan", "chart", "/dashboard"],
           ].map(([label, icon, href]) => (
             <Link key={label} href={href} className={`dc-dash__nav-item${label === "Pencatatan" ? " dc-dash__nav-item--active" : ""}`} aria-current={label === "Pencatatan" ? "page" : undefined}>
