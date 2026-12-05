@@ -92,7 +92,7 @@ export default function PencatatanPage() {
         </nav>
         <nav className="dc-dash__nav dc-dash__nav--secondary" aria-label="Menu lainnya">
           <p className="dc-dash__nav-group">Lainnya</p>
-          {[ ["Settings", "gear"], ["Bantuan", "help"] ].map(([label, icon]) => <button key={label} type="button" className="dc-dash__nav-item"><Icon name={icon} /><span>{label}</span></button>)}
+          {[ ["Settings", "gear", "/dashboard/settings"], ["Bantuan", "help", "/dashboard/bantuan"] ].map(([label, icon, href]) => <Link key={label} href={href} className="dc-dash__nav-item"><Icon name={icon} /><span>{label}</span></Link>)}
         </nav>
         <Link href="/login" className="dc-dash__logout"><span className="dc-record__avatar">😋</span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></Link>
       </aside>
@@ -100,7 +100,6 @@ export default function PencatatanPage() {
       <main className="dc-dash__main dc-record">
         <header className="dc-dash__topbar">
           <div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div>
-          <label className="dc-dash__search"><Icon name="search" /><input type="search" placeholder="Cari pesanan atau pelanggan..." aria-label="Cari pesanan atau pelanggan" /></label>
           <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar" aria-label="Foto Eka Cia">😋</span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div>
         </header>
 

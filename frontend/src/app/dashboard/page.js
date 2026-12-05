@@ -134,8 +134,8 @@ const PRIMARY_NAV = [
 ];
 
 const SECONDARY_NAV = [
-  { label: "Settings", icon: "gear" },
-  { label: "Bantuan", icon: "help" },
+  { label: "Settings", icon: "gear", href: "/dashboard/settings" },
+  { label: "Bantuan", icon: "help", href: "/dashboard/bantuan" },
 ];
 
 const TRANSACTIONS = [
@@ -196,10 +196,10 @@ export default function DashboardPage() {
         >
           <p className="dc-dash__nav-group">Lainnya</p>
           {SECONDARY_NAV.map((item) => (
-            <button key={item.label} type="button" className="dc-dash__nav-item">
+            <Link key={item.label} href={item.href} className="dc-dash__nav-item">
               <IconBase size={17}>{ICONS[item.icon]}</IconBase>
               <span>{item.label}</span>
-            </button>
+            </Link>
           ))}
         </nav>
 
@@ -215,15 +215,6 @@ export default function DashboardPage() {
             <h1>Halo, Eka Cia!</h1>
             <p>Selamat datang di Dapoer Cia</p>
           </div>
-
-          <label className="dc-dash__search">
-            <IconBase size={17}>{ICONS.search}</IconBase>
-            <input
-              type="search"
-              placeholder="Cari pesanan atau pelanggan..."
-              aria-label="Cari pesanan atau pelanggan"
-            />
-          </label>
 
           <div className="dc-dash__actions">
             <button
