@@ -127,14 +127,14 @@ const ICONS = {
 };
 
 const PRIMARY_NAV = [
-  { label: "Beranda", icon: "home", active: true },
-  { label: "Pencatatan", icon: "notebook" },
-  { label: "Pesanan", icon: "bag" },
-  { label: "Laporan", icon: "chart" },
+  { label: "Beranda", icon: "home", href: "/dashboard", active: true },
+  { label: "Pencatatan", icon: "notebook", href: "/dashboard/pencatatan" },
+  { label: "Pesanan", icon: "bag", href: "/dashboard" },
+  { label: "Laporan", icon: "chart", href: "/dashboard" },
 ];
 
 const SECONDARY_NAV = [
-  { label: "Pengaturan", icon: "gear" },
+  { label: "Settings", icon: "gear" },
   { label: "Bantuan", icon: "help" },
 ];
 
@@ -160,7 +160,7 @@ const TRANSACTIONS = [
 
 export default function DashboardPage() {
   return (
-    <div className="dc-dash">
+    <div className="dc-dash dc-dash--record">
       <aside className="dc-dash__sidebar">
         <Link href="/" className="dc-dash__brand" aria-label="Dapoer Cia">
           <Image
@@ -178,7 +178,7 @@ export default function DashboardPage() {
           {PRIMARY_NAV.map((item) => (
             <Link
               key={item.label}
-              href="/dashboard"
+              href={item.href}
               className={`dc-dash__nav-item${
                 item.active ? " dc-dash__nav-item--active" : ""
               }`}
@@ -194,6 +194,7 @@ export default function DashboardPage() {
           className="dc-dash__nav dc-dash__nav--secondary"
           aria-label="Menu lainnya"
         >
+          <p className="dc-dash__nav-group">Lainnya</p>
           {SECONDARY_NAV.map((item) => (
             <button key={item.label} type="button" className="dc-dash__nav-item">
               <IconBase size={17}>{ICONS[item.icon]}</IconBase>
@@ -203,12 +204,12 @@ export default function DashboardPage() {
         </nav>
 
         <Link href="/login" className="dc-dash__logout">
-          <IconBase size={17}>{ICONS.power}</IconBase>
-          <span>Keluar</span>
+          <span className="dc-record__avatar">😋</span>
+          <span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span>
         </Link>
       </aside>
 
-      <main className="dc-dash__main">
+      <main className="dc-dash__main dc-record">
         <header className="dc-dash__topbar">
           <div className="dc-dash__greeting">
             <h1>Halo, Eka Cia!</h1>
@@ -232,13 +233,12 @@ export default function DashboardPage() {
             >
               <IconBase size={18}>{ICONS.bell}</IconBase>
             </button>
-            <span className="dc-dash__avatar" aria-label="Akun Eka Cia">
-              EC
-            </span>
+            <span className="dc-record__avatar" aria-label="Foto Eka Cia">😋</span>
+            <span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span>
           </div>
         </header>
 
-        <div className="dc-dash__page-head">
+        <div className="dc-dash__page-head dc-record__page-head">
           <div>
             <h2>Beranda</h2>
             <p>Ringkasan usaha · Data contoh, bukan transaksi tersimpan.</p>
