@@ -4,6 +4,8 @@ import { authenticateAdmin } from "../middlewares/authMiddleware.js";
 import authRoutes from "../modules/auth/auth.routes.js";
 import bahanBakuRoutes from "../modules/bahan-baku/bahanBaku.routes.js";
 import pembelianRoutes from "../modules/pembelian/pembelian.routes.js";
+import produkRoutes from "../modules/produk/produk.routes.js";
+import resepRoutes from "../modules/resep/resep.routes.js";
 import satuanRoutes from "../modules/satuan/satuan.routes.js";
 
 const router = Router();
@@ -11,6 +13,8 @@ const router = Router();
 router.use("/auth", authRoutes);
 router.use("/satuan", satuanRoutes);
 router.use("/bahan-baku", bahanBakuRoutes);
+router.use("/produk", produkRoutes);
+router.use("/resep", resepRoutes);
 router.use("/pembelian", pembelianRoutes);
 
 router.get("/health", (_req, res) => {
