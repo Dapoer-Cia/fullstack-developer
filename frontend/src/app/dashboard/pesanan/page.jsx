@@ -56,7 +56,7 @@ export default function PesananPage() {
         <Link href="/" className="dc-dash__brand" aria-label="Dapoer Cia"><Image src="/images/logo-dapoer-cia.png" alt="Dapoer Cia" width={181} height={73} priority className="dc-dash__brand-img" /></Link>
         <nav className="dc-dash__nav" aria-label="Menu utama">
           <p className="dc-dash__nav-group">Menu</p>
-          {[["Beranda", "home", "/dashboard"], ["Pencatatan", "notebook", "/dashboard/pencatatan"], ["Pesanan", "bag", "/dashboard/pesanan"], ["Laporan", "chart", "/dashboard"]].map(([label, icon, href]) => <Link key={label} href={href} className={`dc-dash__nav-item${label === "Pesanan" ? " dc-dash__nav-item--active" : ""}`} aria-current={label === "Pesanan" ? "page" : undefined}><Icon name={icon} /><span>{label}</span></Link>)}
+          {[["Beranda", "home", "/dashboard"], ["Pencatatan", "notebook", "/dashboard/pencatatan"], ["Pesanan", "bag", "/dashboard/pesanan"], ["Laporan", "chart", "/dashboard/laporan"]].map(([label, icon, href]) => <Link key={label} href={href} className={`dc-dash__nav-item${label === "Pesanan" ? " dc-dash__nav-item--active" : ""}`} aria-current={label === "Pesanan" ? "page" : undefined}><Icon name={icon} /><span>{label}</span></Link>)}
         </nav>
         <nav className="dc-dash__nav dc-dash__nav--secondary" aria-label="Menu lainnya">
           <p className="dc-dash__nav-group">Lainnya</p>
