@@ -18,6 +18,7 @@ import {
   transcribePurchaseAudio,
 } from "./purchaseExtraction.interface.js";
 import { matchAndEvaluatePurchaseItems } from "./purchaseMatching.service.js";
+import { lockBahanBakuRowsInOrder } from "../../persediaan/persediaan.repository.js";
 
 function createHttpError(statusCode, publicMessage, details = undefined) {
   const error = new Error(publicMessage);
@@ -334,6 +335,11 @@ export async function confirmPurchaseDraft({
       );
     }
 
+    await lockBahanBakuRowsInOrder(
+      revalidated.items.map((item) => item.bahan_baku_id),
+      client
+    );
+
     const purchaseHeader = await insertConfirmedPurchaseHeader(
       {
         pengguna_admin_id: adminId,
@@ -403,6 +409,12 @@ export async function confirmPurchaseDraft({
   } catch (error) {
     if (!committedExpiration) {
       await client.query("ROLLBACK").catch(() => {});
+    }
+    if (error.code === "23505") {
+      throw createHttpError(
+        409,
+        "Pembelian untuk draft ini sudah tercatat sebelumnya"
+      );
     }
     throw error;
   } finally {
