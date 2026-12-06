@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --background: #ffffff;
+  --foreground: #18191f;
   --dc-red: #f73229;
   --dc-red-hover: #e0271e;
   --dc-red-deep: #df2020;
@@ -24,6 +26,13 @@
     Roboto, Helvetica, Arial, sans-serif;
   --dc-font-ui: var(--font-inter), var(--font-poppins), "Segoe UI", Roboto,
     Helvetica, Arial, sans-serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 *,
