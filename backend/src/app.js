@@ -6,6 +6,10 @@ import apiRoutes from "./routes/index.js";
 
 const app = express();
 
+if (env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
 app.use(helmet());
 app.use(
   cors({
@@ -46,17 +50,25 @@ app.use((err, _req, res, _next) => {
       : 500;
   const message = err.publicMessage || "Internal server error";
 
-  const diagnosticCode = err.cause?.code || err.code;
-  console.error(
-    `[Error ${statusCode}] ${err.message}${
-      diagnosticCode ? ` (${diagnosticCode})` : ""
-    }`
-  );
+  if (statusCode >= 500) {
+    const diagnosticCode = err.cause?.code || err.code;
+    console.error(
+      `[Error ${statusCode}] ${err.message}${
+        diagnosticCode ? ` (${diagnosticCode})` : ""
+      }`
+    );
+  }
 
-  return res.status(statusCode).json({
+  const responseBody = {
     success: false,
     message,
-  });
+  };
+
+  if (statusCode < 500 && Array.isArray(err.details)) {
+    responseBody.errors = err.details;
+  }
+
+  return res.status(statusCode).json(responseBody);
 });
 
 export default app;

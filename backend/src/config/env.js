@@ -35,6 +35,15 @@ const envSchema = z.object({
     (value) => (value === undefined || value === "" ? "1d" : value),
     z.string().trim().min(1)
   ),
+  JWT_COOKIE_NAME: z.preprocess(
+    (value) =>
+      value === undefined || value === "" ? "dc_admin_token" : value,
+    z.string().trim().min(1)
+  ),
+  BCRYPT_SALT_ROUNDS: z.preprocess(
+    (value) => (value === undefined || value === "" ? 12 : Number(value)),
+    z.number().int().min(10).max(15)
+  ),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
