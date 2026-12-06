@@ -56,8 +56,13 @@ function loginRateLimiter(req, res, next) {
 
 const router = Router();
 
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
+
 router.post("/login", loginRateLimiter, loginAdmin);
 router.get("/me", authenticateAdmin, getAuthenticatedAdmin);
-router.post("/logout", logoutAdmin);
+router.post("/logout", authenticateAdmin, logoutAdmin);
 
 export default router;

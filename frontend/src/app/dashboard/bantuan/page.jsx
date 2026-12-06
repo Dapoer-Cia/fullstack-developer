@@ -1,15 +1,40 @@
 import Image from "next/image";
 import Link from "next/link";
+import LogoutButton from "../LogoutButton";
+import NavIcon from "../NavIcon";
 
 export const metadata = { title: "Bantuan — Dapoer Cia" };
 
-const primary = [["Beranda", "⌂", "/dashboard"], ["Pencatatan", "▤", "/dashboard/pencatatan"], ["Pesanan", "▣", "/dashboard/pesanan"], ["Laporan", "▦", "/dashboard/laporan"]];
+const primary = [["Beranda", "home", "/dashboard"], ["Pencatatan", "notebook", "/dashboard/pencatatan"], ["Pesanan", "bag", "/dashboard/pesanan"], ["Laporan", "chart", "/dashboard/laporan"]];
 
 function Sidebar() {
-  return <aside className="dc-dash__sidebar"><Link href="/" className="dc-dash__brand" aria-label="Dapoer Cia"><Image src="/images/logo-dapoer-cia.png" alt="Dapoer Cia" width={181} height={73} priority className="dc-dash__brand-img" /></Link><nav className="dc-dash__nav" aria-label="Menu utama"><p className="dc-dash__nav-group">Menu</p>{primary.map(([label, icon, href]) => <Link key={label} href={href} className="dc-dash__nav-item"><span aria-hidden="true">{icon}</span>{label}</Link>)}</nav><nav className="dc-dash__nav dc-dash__nav--secondary" aria-label="Menu lainnya"><p className="dc-dash__nav-group">Lainnya</p><Link href="/dashboard/settings" className="dc-dash__nav-item">⚙<span>Settings</span></Link><Link href="/dashboard/bantuan" className="dc-dash__nav-item dc-dash__nav-item--active" aria-current="page">◷<span>Bantuan</span></Link></nav><Link href="/login" className="dc-dash__logout"><span className="dc-record__avatar">😋</span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></Link></aside>;
+  return (
+    <aside className="dc-dash__sidebar">
+      <Link href="/" className="dc-dash__brand" aria-label="Dapoer Cia">
+        <Image src="/images/logo-dapoer-cia.png" alt="Dapoer Cia" width={181} height={73} priority className="dc-dash__brand-img" />
+      </Link>
+      <nav className="dc-dash__nav" aria-label="Menu utama">
+        <p className="dc-dash__nav-group">Menu</p>
+        {primary.map(([label, icon, href]) => (
+          <Link key={label} href={href} className="dc-dash__nav-item">
+            <NavIcon name={icon} /><span>{label}</span>
+          </Link>
+        ))}
+      </nav>
+      <nav className="dc-dash__nav dc-dash__nav--secondary" aria-label="Menu lainnya">
+        <p className="dc-dash__nav-group">Lainnya</p>
+        <Link href="/dashboard/settings" className="dc-dash__nav-item"><NavIcon name="gear" /><span>Settings</span></Link>
+        <Link href="/dashboard/bantuan" className="dc-dash__nav-item dc-dash__nav-item--active" aria-current="page"><NavIcon name="help" /><span>Bantuan</span></Link>
+      </nav>
+      <LogoutButton>
+        <span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span>
+        <span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span>
+      </LogoutButton>
+    </aside>
+  );
 }
 
-function Header() { return <header className="dc-dash__topbar"><div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div><div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi">♧</button><span className="dc-record__avatar" aria-label="Foto Eka Cia">😋</span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div></header>; }
+function Header() { return <header className="dc-dash__topbar"><div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div><div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><NavIcon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div></header>; }
 
 const faqs = [
   ["Kenapa estimasi 60 pouch diberi peringatan?", "Jumlah di atas 50 pouch memakai ekstrapolasi. Periksa lagi takaran dan biaya sebelum produksi."],

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import LogoutButton from "../LogoutButton";
 import { useMemo, useState } from "react";
 
 function Icon({ name, size = 17 }) {
@@ -83,7 +84,7 @@ export default function PencatatanPage() {
             ["Beranda", "home", "/dashboard"],
             ["Pencatatan", "notebook", "/dashboard/pencatatan"],
             ["Pesanan", "bag", "/dashboard/pesanan"],
-            ["Laporan", "chart", "/dashboard"],
+            ["Laporan", "chart", "/dashboard/laporan"],
           ].map(([label, icon, href]) => (
             <Link key={label} href={href} className={`dc-dash__nav-item${label === "Pencatatan" ? " dc-dash__nav-item--active" : ""}`} aria-current={label === "Pencatatan" ? "page" : undefined}>
               <Icon name={icon} /><span>{label}</span>
@@ -94,13 +95,13 @@ export default function PencatatanPage() {
           <p className="dc-dash__nav-group">Lainnya</p>
           {[ ["Settings", "gear", "/dashboard/settings"], ["Bantuan", "help", "/dashboard/bantuan"] ].map(([label, icon, href]) => <Link key={label} href={href} className="dc-dash__nav-item"><Icon name={icon} /><span>{label}</span></Link>)}
         </nav>
-        <Link href="/login" className="dc-dash__logout"><span className="dc-record__avatar">😋</span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></Link>
+        <LogoutButton><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></LogoutButton>
       </aside>
 
       <main className="dc-dash__main dc-record">
         <header className="dc-dash__topbar">
           <div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div>
-          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar" aria-label="Foto Eka Cia">😋</span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div>
+          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div>
         </header>
 
         <div className="dc-dash__page-head dc-record__page-head">
