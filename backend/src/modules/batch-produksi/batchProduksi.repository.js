@@ -43,6 +43,14 @@ export function mapBatchRow(row) {
     dibuat_oleh: row.pembuat_nama ?? undefined,
     tanggal_produksi: toIsoDateOnly(row.tanggal_produksi),
     jumlah_produksi: Number(row.jumlah_produksi),
+    jumlah_terjual:
+      row.jumlah_terjual !== undefined ? Number(row.jumlah_terjual) : undefined,
+    sisa_stok_pouch:
+      row.jumlah_terjual !== undefined
+        ? row.status === "selesai"
+          ? Math.max(0, Number(row.jumlah_produksi) - Number(row.jumlah_terjual))
+          : 0
+        : undefined,
     status: row.status,
     catatan: row.catatan ?? null,
     snapshot_resep: row.snapshot_resep ?? null,
@@ -130,7 +138,12 @@ export async function findAllBatchProduksi({
        r.hasil_produksi AS hasil_produksi_resep,
        ep.jumlah_target_pouch AS jumlah_target_estimasi,
        ep.status AS status_estimasi,
-       pa.nama AS pembuat_nama
+       pa.nama AS pembuat_nama,
+       COALESCE((
+         SELECT SUM(cp.jumlah_terjual)::int
+         FROM catatan_penjualan cp
+         WHERE cp.batch_produksi_id = bp.id AND cp.status = 'selesai'
+       ), 0) AS jumlah_terjual
      FROM batch_produksi bp
      JOIN produk p ON p.id = bp.produk_id
      JOIN resep r ON r.id = bp.resep_id
@@ -170,7 +183,12 @@ export async function findBatchById(
        r.hasil_produksi AS hasil_produksi_resep,
        ep.jumlah_target_pouch AS jumlah_target_estimasi,
        ep.status AS status_estimasi,
-       pa.nama AS pembuat_nama
+       pa.nama AS pembuat_nama,
+       COALESCE((
+         SELECT SUM(cp.jumlah_terjual)::int
+         FROM catatan_penjualan cp
+         WHERE cp.batch_produksi_id = bp.id AND cp.status = 'selesai'
+       ), 0) AS jumlah_terjual
      FROM batch_produksi bp
      JOIN produk p ON p.id = bp.produk_id
      JOIN resep r ON r.id = bp.resep_id

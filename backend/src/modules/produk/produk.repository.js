@@ -186,12 +186,15 @@ export async function checkProdukUsage(id, db = pool) {
   const result = await db.query(
     `SELECT
        EXISTS(SELECT 1 FROM resep WHERE produk_id = $1) AS used_in_resep,
-       EXISTS(SELECT 1 FROM batch_produksi WHERE produk_id = $1) AS used_in_produksi;`,
+       EXISTS(SELECT 1 FROM batch_produksi WHERE produk_id = $1) AS used_in_produksi,
+       EXISTS(SELECT 1 FROM catatan_penjualan WHERE produk_id = $1) AS used_in_penjualan;`,
     [id]
   );
 
   const row = result.rows[0];
-  return Boolean(row.used_in_resep || row.used_in_produksi);
+  return Boolean(
+    row.used_in_resep || row.used_in_produksi || row.used_in_penjualan
+  );
 }
 
 export async function hardDeleteProduk(id) {

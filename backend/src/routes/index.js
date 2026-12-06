@@ -4,8 +4,12 @@ import { authenticateAdmin } from "../middlewares/authMiddleware.js";
 import authRoutes from "../modules/auth/auth.routes.js";
 import bahanBakuRoutes from "../modules/bahan-baku/bahanBaku.routes.js";
 import batchProduksiRoutes from "../modules/batch-produksi/batchProduksi.routes.js";
+import biayaOperasionalRoutes from "../modules/biaya-operasional/biayaOperasional.routes.js";
+import dashboardRoutes from "../modules/dashboard/dashboard.routes.js";
 import estimasiProduksiRoutes from "../modules/estimasi-produksi/estimasiProduksi.routes.js";
+import laporanRoutes from "../modules/laporan/laporan.routes.js";
 import pembelianRoutes from "../modules/pembelian/pembelian.routes.js";
+import penjualanRoutes from "../modules/penjualan/penjualan.routes.js";
 import persediaanRoutes from "../modules/persediaan/persediaan.routes.js";
 import produkRoutes from "../modules/produk/produk.routes.js";
 import resepRoutes from "../modules/resep/resep.routes.js";
@@ -22,6 +26,10 @@ router.use("/pembelian", pembelianRoutes);
 router.use("/estimasi-produksi", estimasiProduksiRoutes);
 router.use("/batch-produksi", batchProduksiRoutes);
 router.use("/persediaan", persediaanRoutes);
+router.use("/penjualan", penjualanRoutes);
+router.use("/biaya-operasional", biayaOperasionalRoutes);
+router.use("/dashboard", dashboardRoutes);
+router.use("/laporan", laporanRoutes);
 
 router.get("/health", (_req, res) => {
   res.status(200).json({
