@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import LogoutButton from "./LogoutButton";
 
 export const metadata = {
   title: "Beranda — Dapoer Cia",
@@ -203,10 +204,10 @@ export default function DashboardPage() {
           ))}
         </nav>
 
-        <Link href="/login" className="dc-dash__logout">
+        <LogoutButton>
           <span className="dc-record__avatar">😋</span>
           <span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span>
-        </Link>
+        </LogoutButton>
       </aside>
 
       <main className="dc-dash__main dc-record">
