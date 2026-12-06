@@ -95,7 +95,7 @@ export default function PencatatanPage() {
           <p className="dc-dash__nav-group">Lainnya</p>
           {[ ["Settings", "gear", "/dashboard/settings"], ["Bantuan", "help", "/dashboard/bantuan"] ].map(([label, icon, href]) => <Link key={label} href={href} className="dc-dash__nav-item"><Icon name={icon} /><span>{label}</span></Link>)}
         </nav>
-        <LogoutButton><span className="dc-record__avatar">😋</span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></LogoutButton>
+        <LogoutButton><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></LogoutButton>
       </aside>
 
       <main className="dc-dash__main dc-record">

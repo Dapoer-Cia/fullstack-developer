@@ -205,7 +205,7 @@ export default function DashboardPage() {
         </nav>
 
         <LogoutButton>
-          <span className="dc-record__avatar">😋</span>
+          <span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span>
           <span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span>
         </LogoutButton>
       </aside>
