@@ -4660,7 +4660,17 @@ body {
 }
 
 /* Bantuan dan pengaturan */
-.dc-support, .dc-settings { background: #f6f7f9; }
+.dc-support, .dc-settings {
+  background: #f6f7f9;
+  font-family: var(--dc-font-ui);
+}
+.dc-support .dc-record__page-head h2,
+.dc-settings__heading h2 {
+  font-family: var(--dc-font-ui);
+  font-size: clamp(24px, 2.4vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
 .dc-support__callout { padding: 20px 24px 22px; border-radius: 15px; background: #fff0ed; }
 .dc-support__callout h3 { margin: 0 0 12px; color: #c94135; font-size: 22px; }
 .dc-support__callout p { margin: 5px 0; color: #30323a; font-size: 15px; }
