@@ -36,14 +36,20 @@ export default function CustomerStory() {
         </Reveal>
 
         <Reveal className="dc-story__media" variant="right" delay={120}>
-          <Image
-            src="/images/ibu-eka-card.png"
-            alt="Ibu Eka Rahayu — Pendiri & Juru Masak Utama Dapoer Cia"
-            width={501}
-            height={492}
-            sizes="(max-width: 960px) 100vw, 501px"
-            className="dc-story__img"
-          />
+          <figure className="dc-story__photo-card">
+            <Image
+              src="/images/ibu-memasak-unsplash.jpg"
+              alt="Seorang ibu sedang memasak di dapur rumah"
+              width={1200}
+              height={800}
+              sizes="(max-width: 960px) 100vw, 501px"
+              className="dc-story__img"
+            />
+            <figcaption className="dc-story__caption">
+              <strong>Ibu Eka Rahayu</strong>
+              <span>Pendiri &amp; Juru Masak Utama Dapoer Cia</span>
+            </figcaption>
+          </figure>
         </Reveal>
       </div>
     </section>
