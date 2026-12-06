@@ -1,3 +1,4 @@
+
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -26,8 +27,7 @@ export const metadata = {
     "Onde Ketawa Unyil Dapoer Cia — Camilan klasik kualitas premium, renyah dan gurih tanpa pengawet. Pesan mudah via WhatsApp.",
 };
 
-const JS_FLAG_SCRIPT =
-  "document.documentElement.classList.add('js');";
+const JS_FLAG_SCRIPT = "document.documentElement.classList.add('js');";
 
 export default function RootLayout({ children }) {
   return (
