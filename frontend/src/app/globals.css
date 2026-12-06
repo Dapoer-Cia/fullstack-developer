@@ -185,6 +185,14 @@ body {
   transform: translateY(-1px);
 }
 
+.dc-icon-circle--dashboard {
+  width: auto;
+  min-width: 92px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .dc-icon-circle__badge {
   position: absolute;
   top: 0px;
