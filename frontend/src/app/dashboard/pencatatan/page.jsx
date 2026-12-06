@@ -101,7 +101,7 @@ export default function PencatatanPage() {
       <main className="dc-dash__main dc-record">
         <header className="dc-dash__topbar">
           <div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div>
-          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar" aria-label="Foto Eka Cia">😋</span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div>
+          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div>
         </header>
 
         <div className="dc-dash__page-head dc-record__page-head">

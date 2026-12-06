@@ -2377,6 +2377,7 @@ body {
 .dc-dash__topbar {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
 }
 
@@ -2399,7 +2400,9 @@ body {
 
 .dc-dash__actions {
   display: flex;
+  flex: none;
   align-items: center;
+  margin-left: auto;
   gap: 10px;
 }
 
@@ -4150,15 +4153,21 @@ body {
 }
 
 .dc-record__avatar {
-  display: grid;
+  position: relative;
+  display: block;
   flex: none;
-  place-items: center;
   width: 40px;
   height: 40px;
   border: 1px solid #ecddcc;
   border-radius: 50%;
+  overflow: hidden;
   background: #ffe7a6;
-  font-size: 22px;
+}
+
+.dc-record__avatar img {
+  object-fit: cover;
+  transform: scale(2);
+  transform-origin: 50% 20%;
 }
 
 .dc-record__owner,

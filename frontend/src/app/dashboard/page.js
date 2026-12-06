@@ -225,7 +225,7 @@ export default function DashboardPage() {
             >
               <IconBase size={18}>{ICONS.bell}</IconBase>
             </button>
-            <span className="dc-record__avatar" aria-label="Foto Eka Cia">😋</span>
+            <span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span>
             <span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span>
           </div>
         </header>
