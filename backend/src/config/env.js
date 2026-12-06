@@ -44,6 +44,18 @@ const envSchema = z.object({
     (value) => (value === undefined || value === "" ? 12 : Number(value)),
     z.number().int().min(10).max(15)
   ),
+  PRICE_WARNING_THRESHOLD_PCT: z.preprocess(
+    (value) => (value === undefined || value === "" ? 15 : Number(value)),
+    z.number().min(0).max(500)
+  ),
+  PURCHASE_DRAFT_TTL_MINUTES: z.preprocess(
+    (value) => (value === undefined || value === "" ? 60 : Number(value)),
+    z.number().int().min(1).max(10080)
+  ),
+  TELEGRAM_WEBHOOK_SECRET: z.preprocess(
+    (value) => (value === undefined || value === "" ? undefined : value),
+    z.string().min(16).optional()
+  ),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
