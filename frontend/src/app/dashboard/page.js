@@ -131,7 +131,7 @@ const PRIMARY_NAV = [
   { label: "Beranda", icon: "home", href: "/dashboard", active: true },
   { label: "Pencatatan", icon: "notebook", href: "/dashboard/pencatatan" },
   { label: "Pesanan", icon: "bag", href: "/dashboard/pesanan" },
-  { label: "Laporan", icon: "chart", href: "/dashboard" },
+  { label: "Laporan", icon: "chart", href: "/dashboard/laporan" },
 ];
 
 const SECONDARY_NAV = [
@@ -205,7 +205,7 @@ export default function DashboardPage() {
         </nav>
 
         <LogoutButton>
-          <span className="dc-record__avatar">😋</span>
+          <span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span>
           <span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span>
         </LogoutButton>
       </aside>
@@ -225,7 +225,7 @@ export default function DashboardPage() {
             >
               <IconBase size={18}>{ICONS.bell}</IconBase>
             </button>
-            <span className="dc-record__avatar" aria-label="Foto Eka Cia">😋</span>
+            <span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span>
             <span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span>
           </div>
         </header>
@@ -258,9 +258,9 @@ export default function DashboardPage() {
               database.
             </p>
           </div>
-          <button type="button" className="dc-dash__btn dc-dash__btn--red">
+          <Link href="/dashboard/pencatatan" className="dc-dash__btn dc-dash__btn--red">
             Catat belanja
-          </button>
+          </Link>
         </section>
 
         <section className="dc-dash__stats" aria-label="Ringkasan angka">
@@ -313,10 +313,10 @@ export default function DashboardPage() {
               Biaya <strong>Rp 330.000</strong> · HPP{" "}
               <strong>Rp 5.500</strong>
             </p>
-            <button type="button" className="dc-dash__link">
+            <Link href="/dashboard/pencatatan" className="dc-dash__link">
               Lihat estimasi
               <IconBase size={15}>{ICONS.arrowRight}</IconBase>
-            </button>
+            </Link>
           </article>
 
           <article className="dc-dash__card">
@@ -333,10 +333,10 @@ export default function DashboardPage() {
                 <p className="dc-dash__order-lbl">Selesai</p>
               </div>
             </div>
-            <button type="button" className="dc-dash__link">
+            <Link href="/dashboard/pesanan" className="dc-dash__link">
               Lihat pesanan
               <IconBase size={15}>{ICONS.arrowRight}</IconBase>
-            </button>
+            </Link>
           </article>
         </section>
 
@@ -346,10 +346,10 @@ export default function DashboardPage() {
               <h3>Contoh riwayat transaksi</h3>
               <p className="dc-dash__muted">Penjualan onde ketawa</p>
             </div>
-            <button type="button" className="dc-dash__link">
+            <Link href="/dashboard/laporan" className="dc-dash__link">
               Lihat laporan
               <IconBase size={15}>{ICONS.arrowRight}</IconBase>
-            </button>
+            </Link>
           </header>
 
           <ul className="dc-dash__tx-list">
