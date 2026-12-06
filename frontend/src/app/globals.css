@@ -1852,51 +1852,14 @@ body {
   text-align: center;
 }
 
-.dc-login__divider {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: clamp(28px, 5.6vh, 58px) 0 0;
-  color: var(--dc-text-subtle);
-  font-size: 12.5px;
+.dc-login__status--error {
+  background-color: #fff0ed;
+  color: #b8332c;
 }
 
-.dc-login__divider::before,
-.dc-login__divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background-color: #ececef;
-}
-
-.dc-login__google {
-  width: 100%;
-  height: 48px;
-  margin-top: clamp(16px, 2.8vh, 30px);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border: 1px solid #e7e7ea;
-  border-radius: 12px;
-  background-color: var(--dc-white);
-  color: var(--dc-text-dark);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease,
-    transform 0.15s ease;
-}
-
-.dc-login__google:hover {
-  border-color: #d9d9de;
-  background-color: #fbfbfb;
-  transform: translateY(-1px);
-}
-
-.dc-login__google:active {
-  transform: translateY(0);
+.dc-login__submit:disabled {
+  cursor: wait;
+  opacity: 0.75;
 }
 
 .dc-login__back {
@@ -2372,16 +2335,35 @@ body {
   height: 42px;
   margin-top: auto;
   padding: 0 12px;
+  border: 0;
   border-radius: 12px;
+  background: transparent;
   color: var(--dc-red);
+  font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
   transition: background-color 0.18s ease;
 }
 
 .dc-dash__logout:hover {
   background-color: var(--dc-pink-soft);
+}
+
+.dc-auth-check {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  color: var(--dash-muted);
+  font-size: 14px;
+}
+
+.dc-auth__logout-error {
+  margin: 8px 12px;
+  color: #b8332c;
+  font-size: 12px;
 }
 
 .dc-dash__main {

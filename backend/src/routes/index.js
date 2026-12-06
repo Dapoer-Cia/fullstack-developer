@@ -1,6 +1,6 @@
 import { Router } from "express";
 import pool from "../config/database.js";
-import env from "../config/env.js";
+import { authenticateAdmin } from "../middlewares/authMiddleware.js";
 import authRoutes from "../modules/auth/auth.routes.js";
 
 const router = Router();
@@ -27,7 +27,6 @@ router.get("/health/db", async (_req, res, next) => {
     res.status(200).json({
       success: true,
       message: "PostgreSQL connection successful",
-      database: env.DB_NAME,
       timestamp,
     });
   } catch (error) {
@@ -38,5 +37,8 @@ router.get("/health/db", async (_req, res, next) => {
     next(dbError);
   }
 });
+
+// Mount every private/business API after this guard. Public auth and health routes stay above it.
+router.use(authenticateAdmin);
 
 export default router;

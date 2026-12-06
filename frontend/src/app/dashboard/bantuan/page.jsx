@@ -1,12 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import LogoutButton from "../LogoutButton";
 
 export const metadata = { title: "Bantuan — Dapoer Cia" };
 
 const primary = [["Beranda", "⌂", "/dashboard"], ["Pencatatan", "▤", "/dashboard/pencatatan"], ["Pesanan", "▣", "/dashboard/pesanan"], ["Laporan", "▦", "/dashboard/laporan"]];
 
 function Sidebar() {
-  return <aside className="dc-dash__sidebar"><Link href="/" className="dc-dash__brand" aria-label="Dapoer Cia"><Image src="/images/logo-dapoer-cia.png" alt="Dapoer Cia" width={181} height={73} priority className="dc-dash__brand-img" /></Link><nav className="dc-dash__nav" aria-label="Menu utama"><p className="dc-dash__nav-group">Menu</p>{primary.map(([label, icon, href]) => <Link key={label} href={href} className="dc-dash__nav-item"><span aria-hidden="true">{icon}</span>{label}</Link>)}</nav><nav className="dc-dash__nav dc-dash__nav--secondary" aria-label="Menu lainnya"><p className="dc-dash__nav-group">Lainnya</p><Link href="/dashboard/settings" className="dc-dash__nav-item">⚙<span>Settings</span></Link><Link href="/dashboard/bantuan" className="dc-dash__nav-item dc-dash__nav-item--active" aria-current="page">◷<span>Bantuan</span></Link></nav><Link href="/login" className="dc-dash__logout"><span className="dc-record__avatar">😋</span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></Link></aside>;
+  return <aside className="dc-dash__sidebar"><Link href="/" className="dc-dash__brand" aria-label="Dapoer Cia"><Image src="/images/logo-dapoer-cia.png" alt="Dapoer Cia" width={181} height={73} priority className="dc-dash__brand-img" /></Link><nav className="dc-dash__nav" aria-label="Menu utama"><p className="dc-dash__nav-group">Menu</p>{primary.map(([label, icon, href]) => <Link key={label} href={href} className="dc-dash__nav-item"><span aria-hidden="true">{icon}</span>{label}</Link>)}</nav><nav className="dc-dash__nav dc-dash__nav--secondary" aria-label="Menu lainnya"><p className="dc-dash__nav-group">Lainnya</p><Link href="/dashboard/settings" className="dc-dash__nav-item">⚙<span>Settings</span></Link><Link href="/dashboard/bantuan" className="dc-dash__nav-item dc-dash__nav-item--active" aria-current="page">◷<span>Bantuan</span></Link></nav><LogoutButton><span className="dc-record__avatar">😋</span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></LogoutButton></aside>;
 }
 
 function Header() { return <header className="dc-dash__topbar"><div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div><div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi">♧</button><span className="dc-record__avatar" aria-label="Foto Eka Cia">😋</span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div></header>; }
