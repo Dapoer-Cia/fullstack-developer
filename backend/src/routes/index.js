@@ -3,7 +3,10 @@ import pool from "../config/database.js";
 import { authenticateAdmin } from "../middlewares/authMiddleware.js";
 import authRoutes from "../modules/auth/auth.routes.js";
 import bahanBakuRoutes from "../modules/bahan-baku/bahanBaku.routes.js";
+import batchProduksiRoutes from "../modules/batch-produksi/batchProduksi.routes.js";
+import estimasiProduksiRoutes from "../modules/estimasi-produksi/estimasiProduksi.routes.js";
 import pembelianRoutes from "../modules/pembelian/pembelian.routes.js";
+import persediaanRoutes from "../modules/persediaan/persediaan.routes.js";
 import produkRoutes from "../modules/produk/produk.routes.js";
 import resepRoutes from "../modules/resep/resep.routes.js";
 import satuanRoutes from "../modules/satuan/satuan.routes.js";
@@ -16,6 +19,9 @@ router.use("/bahan-baku", bahanBakuRoutes);
 router.use("/produk", produkRoutes);
 router.use("/resep", resepRoutes);
 router.use("/pembelian", pembelianRoutes);
+router.use("/estimasi-produksi", estimasiProduksiRoutes);
+router.use("/batch-produksi", batchProduksiRoutes);
+router.use("/persediaan", persediaanRoutes);
 
 router.get("/health", (_req, res) => {
   res.status(200).json({
