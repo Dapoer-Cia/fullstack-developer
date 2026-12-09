@@ -38,12 +38,13 @@ export default function CustomerStory() {
         <Reveal className="dc-story__media" variant="right" delay={120}>
           <figure className="dc-story__photo-card">
             <Image
-              src="/images/bu-eka-memasak.png"
-              alt="Bu Eka sedang menggoreng Onde Ketawa Unyil di dapurnya"
-              width={469}
-              height={460}
+              src="/images/bu-eka-pameran.jpg"
+              alt="Bu Eka di pameran bersama produk Onde Ketawa Dapoer Cia"
+              width={1204}
+              height={1600}
               sizes="(max-width: 960px) 100vw, 501px"
               className="dc-story__img"
+              style={{ objectPosition: "64% center" }}
             />
             <figcaption className="dc-story__caption">
               <strong>Ibu Eka Rahayu</strong>
