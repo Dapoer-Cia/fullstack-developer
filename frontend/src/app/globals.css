@@ -6,9 +6,9 @@
   --dc-red: #f73229;
   --dc-red-hover: #e0271e;
   --dc-red-deep: #df2020;
-  --dc-hero-copy: #dc3b33;
-  --dc-pink-soft: #fff4f4;
-  --dc-pink-accent: #ffece9;
+  --dc-hero-copy: #666b76;
+  --dc-pink-soft: #fffdfa;
+  --dc-pink-accent: #fff8f4;
   --dc-pink-dot: #f9b8b4;
   --dc-ring-coral: rgba(255, 92, 62, 0.76);
   --dc-stepper-bg: #f5eded;
@@ -126,7 +126,7 @@ body {
 
 .dc-navbar__link {
   position: relative;
-  color: var(--dc-red);
+  color: var(--dc-text-body);
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.04em;
@@ -155,7 +155,7 @@ body {
 }
 
 .dc-navbar__link:hover {
-  opacity: 0.85;
+  color: var(--dc-red);
 }
 
 .dc-navbar__actions {
@@ -283,7 +283,7 @@ body {
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.02em;
-  color: #f23026;
+  color: var(--dc-text-dark);
   margin: 0 0 20px;
 }
 
@@ -365,8 +365,8 @@ body {
 .dc-testimonials {
   --testi-card-w: 396px;
   position: relative;
-  background-color: var(--dc-red);
-  padding: 56px 0 32px;
+  background-color: #fffaf7;
+  padding: 68px 0 58px;
   overflow: hidden;
 }
 
@@ -378,7 +378,7 @@ body {
   height: auto;
   object-fit: contain;
   transform: rotate(168deg);
-  opacity: 0.08;
+  opacity: 0.035;
   pointer-events: none;
   z-index: 0;
 }
@@ -389,10 +389,20 @@ body {
   margin: 0 0 40px;
   padding: 0 24px;
   text-align: center;
-  color: var(--dc-white);
+  color: var(--dc-text-dark);
   font-size: 28px;
   font-weight: 700;
   line-height: 1.3;
+}
+
+.dc-testimonials__title::after {
+  content: "";
+  display: block;
+  width: 42px;
+  height: 3px;
+  margin: 13px auto 0;
+  border-radius: 999px;
+  background: var(--dc-red);
 }
 
 .dc-testimonials__viewport {
@@ -434,6 +444,7 @@ body {
   flex: 0 0 auto;
   margin-right: 28px;
   background-color: var(--dc-white);
+  border: 1px solid #f2e9e4;
   border-radius: 20px;
   padding: 34px 34px 30px;
   display: flex;
@@ -483,8 +494,8 @@ body {
    ========================================================================== */
 .dc-story {
   position: relative;
-  background-color: var(--dc-red);
-  padding: 24px 24px 108px;
+  background-color: var(--dc-white);
+  padding: 50px 24px 68px;
 }
 
 .dc-story__watermark-clip {
@@ -503,7 +514,7 @@ body {
   height: auto;
   object-fit: contain;
   transform: rotate(-14deg);
-  opacity: 0.08;
+  opacity: 0.025;
 }
 
 .dc-story__panel {
@@ -512,7 +523,8 @@ body {
   font-family: var(--dc-font-ui);
   max-width: var(--dc-panel);
   margin: 0 auto;
-  background-color: var(--dc-white);
+  background-color: #fffaf7;
+  border: 1px solid #f4ebe6;
   border-radius: 20px;
   padding: 48px 52px 48px 64px;
   display: grid;
@@ -523,7 +535,7 @@ body {
 
 .dc-story__content {
   padding-top: 10px;
-  padding-bottom: 118px;
+  padding-bottom: 0;
 }
 
 .dc-story__title {
@@ -599,7 +611,116 @@ body {
 }
 
 /* ==========================================================================
-   5. PRODUCT ORDERING SECTION
+   5. DAPOER CIA PHOTO GALLERY
+   ========================================================================== */
+.dc-gallery {
+  padding: 34px 24px 82px;
+  background: #faf8f6;
+}
+
+.dc-gallery__inner {
+  width: 100%;
+  max-width: var(--dc-panel);
+  margin: 0 auto;
+}
+
+.dc-gallery__header {
+  margin-bottom: 28px;
+  text-align: center;
+}
+
+.dc-gallery__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dc-red);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dc-gallery__eyebrow::before,
+.dc-gallery__eyebrow::after {
+  content: "";
+  width: 18px;
+  height: 1px;
+  background: #f4aaa5;
+}
+
+.dc-gallery__header h2 {
+  margin: 9px 0 8px;
+  color: var(--dc-text-dark);
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.dc-gallery__header p {
+  margin: 0;
+  color: var(--dc-text-muted);
+  font-size: 15px;
+}
+
+.dc-gallery__grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr 1fr;
+  grid-template-rows: repeat(2, minmax(210px, 240px));
+  gap: 16px;
+}
+
+.dc-gallery__item {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 20px;
+  background: #f7f1ed;
+  box-shadow: 0 12px 30px rgba(37, 29, 25, 0.08);
+}
+
+.dc-gallery__item::after {
+  position: absolute;
+  z-index: 1;
+  inset: 30% 0 0;
+  background: linear-gradient(180deg, transparent, rgba(21, 18, 17, 0.68));
+  content: "";
+}
+
+.dc-gallery__item img {
+  z-index: 0;
+  object-fit: cover;
+  transition: transform 0.45s ease;
+}
+
+.dc-gallery__item:hover img {
+  transform: scale(1.04);
+}
+
+.dc-gallery__item figcaption {
+  position: absolute;
+  z-index: 2;
+  right: 18px;
+  bottom: 17px;
+  left: 18px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.16);
+}
+
+.dc-gallery__item--featured {
+  grid-row: span 2;
+}
+
+.dc-gallery__item--wide {
+  grid-column: span 2;
+}
+
+/* ==========================================================================
+   6. PRODUCT ORDERING SECTION
    ========================================================================== */
 .dc-order {
   position: relative;
@@ -615,7 +736,7 @@ body {
   width: 286px;
   height: 286px;
   border-radius: 50%;
-  border: 64px solid rgba(252, 84, 54, 0.8);
+  border: 64px solid rgba(247, 50, 41, 0.12);
   pointer-events: none;
   z-index: 18;
 }
@@ -810,12 +931,12 @@ body {
 }
 
 /* ==========================================================================
-   6. THREE-STEP ORDERING GUIDE
+   7. THREE-STEP ORDERING GUIDE
    ========================================================================== */
 .dc-guide {
   position: relative;
-  background-color: var(--dc-red);
-  padding: 112px 24px 108px;
+  background-color: #fffaf7;
+  padding: 76px 24px 82px;
   z-index: 8;
 }
 
@@ -826,7 +947,7 @@ body {
   width: 284px;
   height: 284px;
   border-radius: 50%;
-  border: 64px solid rgba(255, 108, 80, 0.62);
+  border: 64px solid rgba(247, 50, 41, 0.1);
   pointer-events: none;
   z-index: 15;
 }
@@ -981,7 +1102,7 @@ body {
 }
 
 /* ==========================================================================
-   7. CONTACT BAR & FOOTER
+   8. CONTACT BAR & FOOTER
    ========================================================================== */
 .dc-contact-strip {
   position: relative;
@@ -1200,7 +1321,7 @@ body {
   }
 
   .dc-story__content {
-    padding-bottom: 100px;
+    padding-bottom: 0;
   }
 
   .dc-order__inner {
@@ -1293,6 +1414,15 @@ body {
     width: 100%;
     max-width: 501px;
     justify-self: center;
+  }
+
+  .dc-gallery__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(190px, 230px));
+  }
+
+  .dc-gallery__item--featured {
+    grid-row: auto;
   }
 
   .dc-order {
@@ -1390,6 +1520,35 @@ body {
 
   .dc-testimonials {
     --testi-card-w: 312px;
+    padding: 52px 0 42px;
+  }
+
+  .dc-gallery {
+    padding: 26px 16px 56px;
+  }
+
+  .dc-gallery__header {
+    margin-bottom: 22px;
+  }
+
+  .dc-gallery__header p {
+    font-size: 14px;
+  }
+
+  .dc-gallery__grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: 13px;
+  }
+
+  .dc-gallery__item,
+  .dc-gallery__item--wide {
+    grid-column: auto;
+    height: 250px;
+  }
+
+  .dc-gallery__item--featured {
+    height: 320px;
   }
 
   .dc-testi-card {

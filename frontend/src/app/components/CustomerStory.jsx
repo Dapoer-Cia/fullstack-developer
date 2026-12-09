@@ -38,10 +38,10 @@ export default function CustomerStory() {
         <Reveal className="dc-story__media" variant="right" delay={120}>
           <figure className="dc-story__photo-card">
             <Image
-              src="/images/ibu-memasak-unsplash.jpg"
-              alt="Seorang ibu sedang memasak di dapur rumah"
-              width={1200}
-              height={800}
+              src="/images/bu-eka-memasak.png"
+              alt="Bu Eka sedang menggoreng Onde Ketawa Unyil di dapurnya"
+              width={469}
+              height={460}
               sizes="(max-width: 960px) 100vw, 501px"
               className="dc-story__img"
             />
