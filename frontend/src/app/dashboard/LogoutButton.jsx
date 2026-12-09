@@ -2,33 +2,44 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AUTH_API_BASE_URL } from "@/lib/auth";
+import { authApi, formatApiError } from "@/lib/api";
 
 export default function LogoutButton({ children }) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   async function logout() {
+    if (isLoggingOut) return;
     setError("");
+    setIsLoggingOut(true);
     try {
-      const response = await fetch(`${AUTH_API_BASE_URL}/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error("Logout gagal. Coba lagi.");
+      await authApi.logout();
       router.replace("/login");
       router.refresh();
-    } catch {
-      setError("Tidak dapat terhubung ke server untuk keluar.");
+    } catch (err) {
+      setError(
+        formatApiError(err, "Tidak dapat terhubung ke server untuk keluar.")
+      );
+      setIsLoggingOut(false);
     }
   }
 
   return (
     <>
-      <button type="button" className="dc-dash__logout" onClick={logout}>
+      <button
+        type="button"
+        className="dc-dash__logout"
+        onClick={logout}
+        disabled={isLoggingOut}
+      >
         {children}
       </button>
-      {error && <p className="dc-auth__logout-error" role="alert">{error}</p>}
+      {error && (
+        <p className="dc-auth__logout-error" role="alert">
+          {error}
+        </p>
+      )}
     </>
   );
 }

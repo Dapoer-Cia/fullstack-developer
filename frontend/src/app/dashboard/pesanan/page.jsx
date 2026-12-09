@@ -1,9 +1,20 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import {
+  formatApiError,
+  formatRupiah,
+  formatShortIndonesianDate,
+  formatYearMonthLabel,
+  getCurrentYearMonth,
+  getRecentMonthOptions,
+  penjualanApi,
+  yearMonthToDateRange,
+} from "@/lib/api";
+import { useAdminSession } from "../AdminSessionContext";
 import LogoutButton from "../LogoutButton";
-import { useMemo, useState } from "react";
 
 function Icon({ name, size = 17 }) {
   const paths = {
@@ -24,31 +35,95 @@ function Icon({ name, size = 17 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
 
-const initialOrders = [
-  { id: "DC_121", customer: "Iqbal A", location: "Bogor", quantity: 20, status: "pending", date: "31 Okt", phone: "0812-••••-1021" },
-  { id: "DC_122", customer: "Faqih Ikhtibar", location: "Bogor", quantity: 20, status: "pending", date: "31 Okt", phone: "0813-••••-2032" },
-  { id: "DC_123", customer: "Ilham M", location: "Bogor", quantity: 20, status: "done", date: "31 Okt", phone: "0812-••••-3093" },
-  { id: "DC_124", customer: "Iqbal A", location: "Bogor", quantity: 20, status: "pending", date: "31 Okt", phone: "0812-••••-1021" },
-  { id: "DC_125", customer: "Faqih Ikhtibar", location: "Bogor", quantity: 20, status: "pending", date: "31 Okt", phone: "0813-••••-2032" },
-  { id: "DC_126", customer: "Ilham M", location: "Bogor", quantity: 20, status: "done", date: "31 Okt", phone: "0812-••••-3093" },
-].map((order) => ({ ...order, total: order.quantity * 15000 }));
-
-const rupiah = (value) => `Rp ${value.toLocaleString("id-ID")}`;
-
 export default function PesananPage() {
-  const [orders, setOrders] = useState(initialOrders);
+  const admin = useAdminSession();
+  const ownerName = admin?.nama || "Eka Cia";
+
+  const monthOptions = useMemo(() => getRecentMonthOptions(12), []);
+  const [selectedMonth, setSelectedMonth] = useState(() => getCurrentYearMonth());
+  const [orders, setOrders] = useState([]);
   const [filter, setFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const pendingCount = orders.filter((order) => order.status === "pending").length;
-  const doneCount = orders.length - pendingCount;
-  const visibleOrders = useMemo(
-    () => filter === "all" ? orders : orders.filter((order) => order.status === filter),
-    [filter, orders],
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionBusyId, setActionBusyId] = useState("");
+  const [detailError, setDetailError] = useState("");
+
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const dateRange = yearMonthToDateRange(selectedMonth);
+      const res = await penjualanApi.list({
+        ...dateRange,
+        limit: 100,
+      });
+      setOrders(res?.data?.items || []);
+    } catch (err) {
+      setError(formatApiError(err, "Gagal memuat data pesanan/penjualan dari server."));
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedMonth]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
+  const doneCount = useMemo(
+    () => orders.filter((order) => order.status === "selesai").length,
+    [orders]
+  );
+  const cancelledCount = useMemo(
+    () => orders.filter((order) => order.status === "dibatalkan").length,
+    [orders]
   );
 
-  function markComplete(orderId) {
-    setOrders((current) => current.map((order) => order.id === orderId ? { ...order, status: "done" } : order));
+  const visibleOrders = useMemo(() => {
+    if (filter === "all") return orders;
+    if (filter === "done") {
+      return orders.filter((order) => order.status === "selesai");
+    }
+    if (filter === "cancelled") {
+      return orders.filter((order) => order.status === "dibatalkan");
+    }
+    return orders;
+  }, [filter, orders]);
+
+  async function openOrderDetail(order) {
+    setDetailError("");
+    setSelectedOrder(order);
+    try {
+      const detailRes = await penjualanApi.detail(order.id);
+      if (detailRes?.data?.penjualan) {
+        setSelectedOrder(detailRes.data.penjualan);
+      }
+    } catch (err) {
+      setDetailError(formatApiError(err, "Gagal memuat rincian terbaru."));
+    }
   }
+
+  async function handleCancelOrder(orderId) {
+    if (actionBusyId) return;
+    setActionBusyId(orderId);
+    setDetailError("");
+    try {
+      const res = await penjualanApi.cancel(orderId, {
+        alasan_pembatalan: "Dibatalkan oleh admin melalui halaman Pesanan",
+      });
+      const updated = res?.data?.penjualan;
+      if (updated) {
+        setSelectedOrder(updated);
+      }
+      await fetchOrders();
+    } catch (err) {
+      setDetailError(formatApiError(err, "Gagal membatalkan transaksi penjualan."));
+    } finally {
+      setActionBusyId("");
+    }
+  }
+
+  const monthLabel = formatYearMonthLabel(selectedMonth);
 
   return (
     <div className="dc-dash dc-dash--record">
@@ -62,39 +137,279 @@ export default function PesananPage() {
           <p className="dc-dash__nav-group">Lainnya</p>
           {[["Settings", "gear", "/dashboard/settings"], ["Bantuan", "help", "/dashboard/bantuan"]].map(([label, icon, href]) => <Link key={label} href={href} className="dc-dash__nav-item"><Icon name={icon} /><span>{label}</span></Link>)}
         </nav>
-        <LogoutButton><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></LogoutButton>
+        <LogoutButton><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt={`Foto ${ownerName}`} fill sizes="40px" /></span><span className="dc-record__account"><strong>{ownerName}</strong><small>Keluar</small></span></LogoutButton>
       </aside>
 
       <main className="dc-dash__main dc-record dc-orders">
         <header className="dc-dash__topbar">
-          <div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div>
-          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div>
+          <div className="dc-dash__greeting"><h1>Halo, {ownerName}!</h1><p>Selamat datang di Dapoer Cia</p></div>
+          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt={`Foto ${ownerName}`} fill sizes="40px" /></span><span className="dc-record__owner"><strong>{ownerName}</strong><small>Pemilik</small></span></div>
         </header>
 
         <div className="dc-dash__page-head dc-record__page-head dc-orders__heading">
-          <div><h2>Daftar pesanan onde ketawa</h2><p>Pesanan masuk dari WhatsApp. Tandai selesai setelah pesanan diserahkan.</p></div>
-          <button type="button" className="dc-dash__month"><Icon name="calendar" size={16} /><span>Oktober 2026</span></button>
+          <div>
+            <h2>Daftar pesanan onde ketawa</h2>
+            <p role={error ? "alert" : undefined}>
+              {loading
+                ? "Memuat daftar transaksi penjualan dari database..."
+                : error
+                ? error
+                : `Transaksi penjualan tercatat di database (${monthLabel}).`}
+            </p>
+          </div>
+          <label className="dc-dash__month">
+            <Icon name="calendar" size={16} />
+            <select
+              aria-label="Pilih periode pesanan"
+              value={selectedMonth}
+              onChange={(event) => setSelectedMonth(event.target.value)}
+              style={{
+                border: 0,
+                outline: 0,
+                appearance: "none",
+                background: "transparent",
+                color: "inherit",
+                font: "inherit",
+                cursor: "pointer",
+              }}
+            >
+              <option value="all">Semua periode</option>
+              {monthOptions.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <section className="dc-orders__summary" aria-label="Ringkasan pesanan">
-          <article className="dc-orders__summary-card dc-orders__summary-card--pending"><span>Belum diproses</span><div><strong>{pendingCount}</strong><p>Pesanan yang masih perlu disiapkan</p></div></article>
-          <article className="dc-orders__summary-card dc-orders__summary-card--done"><span>Selesai</span><div><strong>{doneCount}</strong><p>Pesanan sudah diambil atau dikirim</p></div></article>
+          <article className="dc-orders__summary-card dc-orders__summary-card--pending">
+            <span>Dibatalkan</span>
+            <div>
+              <strong>{loading ? "-" : cancelledCount}</strong>
+              <p>Transaksi penjualan yang dibatalkan</p>
+            </div>
+          </article>
+          <article className="dc-orders__summary-card dc-orders__summary-card--done">
+            <span>Selesai</span>
+            <div>
+              <strong>{loading ? "-" : doneCount}</strong>
+              <p>Pesanan terjual dan tercatat di database</p>
+            </div>
+          </article>
         </section>
 
         <section className="dc-orders__list">
           <h3>Semua pesanan</h3>
           <div className="dc-orders__filters" role="tablist" aria-label="Filter pesanan">
-            {[["all", `Semua (${orders.length})`], ["pending", `Belum diproses (${pendingCount})`], ["done", `Selesai (${doneCount})`]].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={filter === key} className={filter === key ? "is-active" : ""} onClick={() => setFilter(key)}>{label}</button>)}
+            {[
+              ["all", `Semua (${orders.length})`],
+              ["done", `Selesai (${doneCount})`],
+              ["cancelled", `Dibatalkan (${cancelledCount})`],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={filter === key}
+                className={filter === key ? "is-active" : ""}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <div className="dc-orders__table-wrap"><table className="dc-orders__table"><thead><tr><th>Pelanggan / No. pesanan</th><th>Lokasi</th><th>Jumlah</th><th>Status</th><th>Total</th><th>Aksi</th></tr></thead><tbody>
-            {visibleOrders.map((order) => <tr key={order.id}><td><strong>{order.customer}</strong><small>#{order.id} · {order.date}</small></td><td>{order.location}</td><td>{order.quantity} bungkus</td><td><span className={`dc-orders__status dc-orders__status--${order.status}`}>{order.status === "pending" ? "Belum diproses" : "Selesai"}</span></td><td className="dc-orders__total">{rupiah(order.total)}</td><td>{order.status === "pending" ? <button type="button" className="dc-orders__action dc-orders__action--primary" onClick={() => markComplete(order.id)}>Selesaikan</button> : <button type="button" className="dc-orders__action" onClick={() => setSelectedOrder(order)}>Rincian</button>}</td></tr>)}
-            {visibleOrders.length === 0 && <tr><td colSpan="6" className="dc-orders__empty">Tidak ada pesanan pada status ini.</td></tr>}
-          </tbody></table></div>
-          <p className="dc-orders__footnote">Menampilkan {visibleOrders.length} dari {orders.length} pesanan · Harga contoh Rp 15.000 per bungkus</p>
+          <div className="dc-orders__table-wrap">
+            <table className="dc-orders__table">
+              <thead>
+                <tr>
+                  <th>Pelanggan / No. pesanan</th>
+                  <th>Kanal</th>
+                  <th>Jumlah</th>
+                  <th>Status</th>
+                  <th>Total</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading && (
+                  <tr>
+                    <td colSpan="6" className="dc-orders__empty">
+                      Memuat daftar pesanan dari database...
+                    </td>
+                  </tr>
+                )}
+                {!loading && error && (
+                  <tr>
+                    <td colSpan="6" className="dc-orders__empty">
+                      {error}
+                    </td>
+                  </tr>
+                )}
+                {!loading &&
+                  !error &&
+                  visibleOrders.map((order) => {
+                    const isDone = order.status === "selesai";
+                    return (
+                      <tr key={order.id}>
+                        <td>
+                          <strong>
+                            {order.nama_pelanggan ||
+                              order.nama_produk ||
+                              "Pelanggan Umum"}
+                          </strong>
+                          <small>
+                            #{order.kode_transaksi} ·{" "}
+                            {formatShortIndonesianDate(order.tanggal_penjualan)}
+                          </small>
+                        </td>
+                        <td>{order.kanal_penjualan || "-"}</td>
+                        <td>
+                          {order.jumlah_terjual}{" "}
+                          {order.satuan_produk || "bungkus"}
+                        </td>
+                        <td>
+                          <span
+                            className={`dc-orders__status dc-orders__status--${
+                              isDone ? "done" : "pending"
+                            }`}
+                          >
+                            {isDone ? "Selesai" : "Dibatalkan"}
+                          </span>
+                        </td>
+                        <td className="dc-orders__total">
+                          {formatRupiah(order.total_penjualan)}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="dc-orders__action"
+                            onClick={() => openOrderDetail(order)}
+                          >
+                            Rincian
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                {!loading && !error && visibleOrders.length === 0 && (
+                  <tr>
+                    <td colSpan="6" className="dc-orders__empty">
+                      Tidak ada pesanan tercatat pada periode dan status ini.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="dc-orders__footnote">
+            Menampilkan {visibleOrders.length} dari {orders.length} transaksi
+            penjualan ({monthLabel})
+          </p>
         </section>
       </main>
 
-      {selectedOrder && <div className="dc-orders__overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedOrder(null); }}><section className="dc-orders__dialog" role="dialog" aria-modal="true" aria-labelledby="dc-order-title"><button type="button" className="dc-orders__close" aria-label="Tutup rincian" onClick={() => setSelectedOrder(null)}><Icon name="close" /></button><span className="dc-orders__dialog-label">Rincian pesanan</span><h2 id="dc-order-title">#{selectedOrder.id}</h2><dl><div><dt>Pelanggan</dt><dd>{selectedOrder.customer}</dd></div><div><dt>Nomor WhatsApp</dt><dd>{selectedOrder.phone}</dd></div><div><dt>Lokasi</dt><dd>{selectedOrder.location}</dd></div><div><dt>Jumlah</dt><dd>{selectedOrder.quantity} bungkus</dd></div><div><dt>Status</dt><dd>Selesai</dd></div><div><dt>Total</dt><dd>{rupiah(selectedOrder.total)}</dd></div></dl><button type="button" className="dc-orders__action dc-orders__action--primary" onClick={() => setSelectedOrder(null)}>Tutup</button></section></div>}
+      {selectedOrder && (
+        <div
+          className="dc-orders__overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedOrder(null);
+          }}
+        >
+          <section
+            className="dc-orders__dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dc-order-title"
+          >
+            <button
+              type="button"
+              className="dc-orders__close"
+              aria-label="Tutup rincian"
+              onClick={() => setSelectedOrder(null)}
+            >
+              <Icon name="close" />
+            </button>
+            <span className="dc-orders__dialog-label">Rincian pesanan</span>
+            <h2 id="dc-order-title">#{selectedOrder.kode_transaksi}</h2>
+            <dl>
+              <div>
+                <dt>Pelanggan</dt>
+                <dd>{selectedOrder.nama_pelanggan || "Pelanggan Umum"}</dd>
+              </div>
+              <div>
+                <dt>Produk</dt>
+                <dd>{selectedOrder.nama_produk || "-"}</dd>
+              </div>
+              <div>
+                <dt>Kanal penjualan</dt>
+                <dd>{selectedOrder.kanal_penjualan || "-"}</dd>
+              </div>
+              <div>
+                <dt>Metode pembayaran</dt>
+                <dd>{selectedOrder.metode_pembayaran || "-"}</dd>
+              </div>
+              <div>
+                <dt>Tanggal</dt>
+                <dd>
+                  {formatShortIndonesianDate(selectedOrder.tanggal_penjualan)}
+                </dd>
+              </div>
+              <div>
+                <dt>Jumlah</dt>
+                <dd>
+                  {selectedOrder.jumlah_terjual}{" "}
+                  {selectedOrder.satuan_produk || "bungkus"} ×{" "}
+                  {formatRupiah(selectedOrder.harga_satuan)}
+                </dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  {selectedOrder.status === "selesai" ? "Selesai" : "Dibatalkan"}
+                </dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd>{formatRupiah(selectedOrder.total_penjualan)}</dd>
+              </div>
+              {selectedOrder.catatan && (
+                <div>
+                  <dt>Catatan</dt>
+                  <dd>{selectedOrder.catatan}</dd>
+                </div>
+              )}
+            </dl>
+            {detailError && (
+              <p className="dc-auth__logout-error" role="alert">
+                {detailError}
+              </p>
+            )}
+            {selectedOrder.status === "selesai" && (
+              <button
+                type="button"
+                className="dc-orders__action"
+                disabled={actionBusyId === selectedOrder.id}
+                onClick={() => handleCancelOrder(selectedOrder.id)}
+                style={{ marginBottom: "10px" }}
+              >
+                {actionBusyId === selectedOrder.id
+                  ? "Membatalkan..."
+                  : "Batalkan transaksi"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="dc-orders__action dc-orders__action--primary"
+              onClick={() => setSelectedOrder(null)}
+            >
+              Tutup
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

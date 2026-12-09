@@ -1,9 +1,19 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import {
+  bahanBakuApi,
+  estimasiApi,
+  formatApiError,
+  formatRupiah,
+  pembelianApi,
+  produkApi,
+  satuanApi,
+} from "@/lib/api";
+import { useAdminSession } from "../AdminSessionContext";
 import LogoutButton from "../LogoutButton";
-import { useMemo, useState } from "react";
 
 function Icon({ name, size = 17 }) {
   const paths = {
@@ -30,47 +40,386 @@ function Icon({ name, size = 17 }) {
   );
 }
 
-const baseIngredients = [
-  ["Terigu Cakra", 5.25, "kg", 12000],
-  ["Wijen putih", 1.2, "kg", 60000],
-  ["Telur ayam", 8, "butir", 2500],
-  ["Gula pasir", 1.5, "kg", 16000],
-  ["Margarin", 0.75, "kg", 24000],
-  ["Minyak goreng", 3.6, "liter", 20000],
-  ["Air", 1.5, "liter", 1000],
-  ["Baking powder", 0.03, "kg", 100000],
-  ["Garam", 0.03, "kg", 10000],
-  ["Vanili", 0.024, "kg", 50000],
-];
+const DEFAULT_UNITS = ["kg", "gram", "liter", "ml", "butir", "pcs", "bungkus"];
 
-const initialDraft = [
-  { name: "Terigu Cakra", qty: "5", unit: "kg", price: "12000", reference: 12000 },
-  { name: "Wijen putih", qty: "1", unit: "kg", price: "75000", reference: 60000 },
-  { name: "Minyak goreng", qty: "2", unit: "liter", price: "20000", reference: 20000 },
-];
-
-const rupiah = (value) => `Rp ${Math.round(value).toLocaleString("id-ID")}`;
+function mapBackendDraftToRows(draft) {
+  if (!draft || !Array.isArray(draft.items)) return [];
+  return draft.items.map((item) => ({
+    item_id: item.item_id,
+    bahan_baku_id: item.bahan_baku_id || null,
+    name: item.nama_bahan || item.nama_bahan_input || "",
+    match_status: item.match_status || "unmatched",
+    qty: String(item.jumlah ?? ""),
+    satuan_id: item.satuan_id || null,
+    unit: item.satuan || item.satuan_input || "kg",
+    unit_matched: Boolean(item.unit_matched),
+    satuan_dasar: item.satuan_dasar || null,
+    faktor_konversi: item.faktor_konversi || null,
+    price: String(item.harga_satuan ?? 0),
+    subtotal: Number(item.subtotal ?? 0),
+    reference:
+      item.harga_referensi !== null && item.harga_referensi !== undefined
+        ? Number(item.harga_referensi)
+        : null,
+    selisih_persen:
+      item.selisih_persen !== null && item.selisih_persen !== undefined
+        ? Number(item.selisih_persen)
+        : null,
+    status_harga: item.status_harga || "no_reference",
+    pesan_harga: item.pesan_harga || "",
+    perlu_periksa: Boolean(item.perlu_periksa),
+    catatan_pemeriksaan: item.catatan_pemeriksaan || [],
+  }));
+}
 
 export default function PencatatanPage() {
-  const [activeTab, setActiveTab] = useState("estimate");
-  const [pouchCount, setPouchCount] = useState("60");
-  const [estimatedCount, setEstimatedCount] = useState(60);
-  const [draft, setDraft] = useState(initialDraft);
-  const [confirmed, setConfirmed] = useState(false);
-  const [notice, setNotice] = useState("");
+  const admin = useAdminSession();
+  const ownerName = admin?.nama || "Eka Cia";
 
-  const scale = estimatedCount / 60;
-  const totalCost = Math.round(330000 * scale);
-  const costPerPouch = estimatedCount > 0 ? Math.round(totalCost / estimatedCount) : 0;
-  const draftTotal = useMemo(
-    () => draft.reduce((sum, item) => sum + Number(item.qty || 0) * Number(item.price || 0), 0),
-    [draft],
+  const [activeTab, setActiveTab] = useState("estimate");
+
+  // --- Estimasi Produksi State ---
+  const [products, setProducts] = useState([]);
+  const [selectedProdukId, setSelectedProdukId] = useState("");
+  const [pouchCount, setPouchCount] = useState("60");
+  const [currentEstimasi, setCurrentEstimasi] = useState(null);
+  const [estimateLoading, setEstimateLoading] = useState(true);
+  const [estimateSubmitting, setEstimateSubmitting] = useState(false);
+  const [estimateError, setEstimateError] = useState("");
+
+  // --- Master Catalog for Draft Matching ---
+  const [masterBahan, setMasterBahan] = useState([]);
+  const [masterSatuan, setMasterSatuan] = useState([]);
+
+  // --- Pencatatan Pembelian + AI Draft State ---
+  const [noteText, setNoteText] = useState("");
+  const [activeDraft, setActiveDraft] = useState(null);
+  const [draftRows, setDraftRows] = useState([]);
+  const [draftDirty, setDraftDirty] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [isProcessingNote, setIsProcessingNote] = useState(false);
+  const [isSyncingDraft, setIsSyncingDraft] = useState(false);
+  const [isConfirmingDraft, setIsConfirmingDraft] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [isErrorNotice, setIsErrorNotice] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setEstimateLoading(true);
+    setEstimateError("");
+
+    Promise.all([
+      produkApi.list({ aktif: "true", limit: 50 }),
+      estimasiApi.list({ limit: 1 }),
+      bahanBakuApi.list({ aktif: "true", limit: 100 }),
+      satuanApi.list({ limit: 100 }),
+    ])
+      .then(([prodRes, estRes, bahanRes, satuanRes]) => {
+        if (!active) return;
+        const prodItems = prodRes?.data?.items || [];
+        const latestEst = estRes?.data?.items?.[0] || null;
+        setProducts(prodItems);
+        setMasterBahan(bahanRes?.data?.items || []);
+        setMasterSatuan(satuanRes?.data?.items || []);
+
+        if (latestEst) {
+          setCurrentEstimasi(latestEst);
+          setPouchCount(String(latestEst.jumlah_target_pouch));
+          setSelectedProdukId(latestEst.produk_id || prodItems[0]?.id || "");
+        } else if (prodItems.length > 0) {
+          setSelectedProdukId(prodItems[0].id);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setEstimateError(
+          formatApiError(err, "Gagal memuat data produk dan estimasi produksi.")
+        );
+      })
+      .finally(() => {
+        if (active) setEstimateLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleEstimateSubmit(event) {
+    event.preventDefault();
+    if (estimateSubmitting) return;
+
+    const parsed = Math.floor(Number(pouchCount));
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      setEstimateError("Jumlah target produksi harus berupa bilangan bulat positif.");
+      return;
+    }
+
+    const targetProdukId = selectedProdukId || products[0]?.id || "";
+    if (!targetProdukId) {
+      setEstimateError(
+        "Belum ada master produk aktif di database. Tambahkan produk dan resep aktif terlebih dahulu."
+      );
+      return;
+    }
+
+    setEstimateSubmitting(true);
+    setEstimateError("");
+    try {
+      const res = await estimasiApi.create({
+        produk_id: targetProdukId,
+        jumlah_target_pouch: parsed,
+      });
+      const created = res?.data?.estimasi || null;
+      setCurrentEstimasi(created);
+      if (created) {
+        setPouchCount(String(created.jumlah_target_pouch));
+      }
+    } catch (err) {
+      setEstimateError(
+        formatApiError(err, "Gagal menghitung estimasi produksi di server.")
+      );
+    } finally {
+      setEstimateSubmitting(false);
+    }
+  }
+
+  const unitOptions = useMemo(() => {
+    const set = new Set(DEFAULT_UNITS);
+    for (const s of masterSatuan) {
+      if (s.nama_satuan) set.add(s.nama_satuan);
+      if (s.simbol) set.add(s.simbol);
+    }
+    for (const r of draftRows) {
+      if (r.unit) set.add(r.unit);
+    }
+    return Array.from(set);
+  }, [masterSatuan, draftRows]);
+
+  const draftTotal = useMemo(() => {
+    if (draftRows.length === 0) return 0;
+    if (!draftDirty && activeDraft && Number.isFinite(activeDraft.total_estimasi)) {
+      return activeDraft.total_estimasi;
+    }
+    return draftRows.reduce(
+      (sum, item) => sum + Number(item.qty || 0) * Number(item.price || 0),
+      0
+    );
+  }, [draftRows, draftDirty, activeDraft]);
+
+  function buildPatchItemsPayload(rows) {
+    return rows.map((row) => {
+      const trimmedName = String(row.name || "").trim();
+      const matchedMaster = masterBahan.find(
+        (b) => b.nama_bahan.trim().toLowerCase() === trimmedName.toLowerCase()
+      );
+      const resolvedBahanId = matchedMaster ? matchedMaster.id : null;
+
+      let resolvedSatuanId = null;
+      if (resolvedBahanId) {
+        const unitLower = String(row.unit || "").trim().toLowerCase();
+        const matchedUnit = masterSatuan.find(
+          (u) =>
+            u.bahan_baku_id === resolvedBahanId &&
+            (String(u.nama_satuan || "").trim().toLowerCase() === unitLower ||
+              String(u.simbol || "").trim().toLowerCase() === unitLower)
+        );
+        if (matchedUnit) {
+          resolvedSatuanId = matchedUnit.id;
+        }
+      }
+
+      const itemPayload = {
+        nama_bahan: trimmedName || "Bahan",
+        jumlah: Number(row.qty) > 0 ? Number(row.qty) : 1,
+        satuan: String(row.unit || "kg").trim() || "kg",
+        harga_satuan:
+          Number(row.price) >= 0 && Number.isFinite(Number(row.price))
+            ? Number(row.price)
+            : 0,
+      };
+
+      if (row.item_id) itemPayload.item_id = row.item_id;
+      if (resolvedBahanId) itemPayload.bahan_baku_id = resolvedBahanId;
+      if (resolvedSatuanId) itemPayload.satuan_id = resolvedSatuanId;
+
+      return itemPayload;
+    });
+  }
+
+  const syncDraftToBackend = useCallback(
+    async (rowsToSync) => {
+      if (!activeDraft || activeDraft.status !== "draft") return null;
+      if (!Array.isArray(rowsToSync) || rowsToSync.length === 0) return null;
+
+      setIsSyncingDraft(true);
+      try {
+        const res = await pembelianApi.updateDraft(activeDraft.id, {
+          items: buildPatchItemsPayload(rowsToSync),
+        });
+        const updatedDraft = res?.data?.draft || null;
+        if (updatedDraft) {
+          setActiveDraft(updatedDraft);
+          setDraftRows(mapBackendDraftToRows(updatedDraft));
+          setDraftDirty(false);
+        }
+        return updatedDraft;
+      } catch (err) {
+        setIsErrorNotice(true);
+        setNotice(
+          formatApiError(err, "Gagal memperbarui item pada draft pembelian.")
+        );
+        throw err;
+      } finally {
+        setIsSyncingDraft(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeDraft, masterBahan, masterSatuan]
   );
 
-  function updateDraft(index, key, value) {
+  function updateDraftRow(index, key, value) {
     setConfirmed(false);
-    setDraft((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, [key]: value } : row));
+    setDraftDirty(true);
+    setDraftRows((rows) =>
+      rows.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, [key]: value } : row
+      )
+    );
   }
+
+  async function handleProcessNote() {
+    if (isProcessingNote) return;
+    const trimmed = noteText.trim();
+    if (!trimmed) {
+      setIsErrorNotice(true);
+      setNotice("Masukkan teks catatan belanja terlebih dahulu.");
+      return;
+    }
+
+    setIsProcessingNote(true);
+    setConfirmed(false);
+    setIsErrorNotice(false);
+    setNotice("Memproses catatan belanja melalui layanan AI...");
+
+    try {
+      const res = await pembelianApi.createDraft({
+        metode_input: "teks",
+        input_asli: trimmed,
+      });
+      const createdDraft = res?.data?.draft || null;
+      setActiveDraft(createdDraft);
+      setDraftRows(mapBackendDraftToRows(createdDraft));
+      setDraftDirty(false);
+      setIsErrorNotice(false);
+      setNotice(
+        "Draft belanja berhasil dibuat dari catatan teks. Periksa item dan selisih harga sebelum konfirmasi."
+      );
+    } catch (err) {
+      setIsErrorNotice(true);
+      setNotice(
+        formatApiError(err, "Gagal mengekstraksi catatan belanja dari server.")
+      );
+    } finally {
+      setIsProcessingNote(false);
+    }
+  }
+
+  async function handleVoiceUpload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || isProcessingNote) return;
+
+    setIsProcessingNote(true);
+    setConfirmed(false);
+    setIsErrorNotice(false);
+    setNotice(`Mengirim rekaman "${file.name}" ke server untuk transkripsi...`);
+
+    try {
+      const res = await pembelianApi.createDraft({
+        metode_input: "suara",
+        input_asli: `[Voice Note] ${file.name}`,
+        referensi_audio: file.name,
+      });
+      const createdDraft = res?.data?.draft || null;
+      setActiveDraft(createdDraft);
+      setDraftRows(mapBackendDraftToRows(createdDraft));
+      setDraftDirty(false);
+      if (createdDraft?.transkrip) {
+        setNoteText(createdDraft.transkrip);
+      }
+      setIsErrorNotice(false);
+      setNotice(
+        "Rekaman suara berhasil ditranskripsi menjadi draft belanja. Periksa hasilnya sebelum konfirmasi."
+      );
+    } catch (err) {
+      setIsErrorNotice(true);
+      setNotice(
+        formatApiError(
+          err,
+          `Gagal memproses file suara "${file.name}" melalui endpoint backend.`
+        )
+      );
+    } finally {
+      setIsProcessingNote(false);
+    }
+  }
+
+  async function handleConfirmDraft() {
+    if (
+      !activeDraft ||
+      activeDraft.status !== "draft" ||
+      !confirmed ||
+      isConfirmingDraft ||
+      isSyncingDraft
+    ) {
+      return;
+    }
+
+    setIsConfirmingDraft(true);
+    setIsErrorNotice(false);
+    setNotice("Menyimpan konfirmasi pembelian ke database...");
+
+    try {
+      if (draftDirty) {
+        await syncDraftToBackend(draftRows);
+      }
+      const res = await pembelianApi.confirmDraft(activeDraft.id);
+      const savedPembelian = res?.data?.pembelian;
+      setActiveDraft((prev) =>
+        prev ? { ...prev, status: "confirmed" } : prev
+      );
+      setConfirmed(false);
+      setDraftDirty(false);
+      setIsErrorNotice(false);
+      setNotice(
+        savedPembelian
+          ? `Pembelian sebesar ${formatRupiah(
+              savedPembelian.total_pembelian
+            )} berhasil dikonfirmasi dan stok persediaan telah diperbarui.`
+          : "Draft belanja berhasil dikonfirmasi dan disimpan ke database."
+      );
+    } catch (err) {
+      setIsErrorNotice(true);
+      setNotice(
+        formatApiError(
+          err,
+          "Konfirmasi draft gagal. Pastikan seluruh bahan dan satuan sudah cocok dengan master aktif."
+        )
+      );
+    } finally {
+      setIsConfirmingDraft(false);
+    }
+  }
+
+  const hasilPrediksi = currentEstimasi?.hasil_prediksi || null;
+  const ringkasanEstimasi = hasilPrediksi?.ringkasan || null;
+  const kebutuhanBahan = hasilPrediksi?.kebutuhan_bahan || [];
+  const totalEstimasiCost = Number(ringkasanEstimasi?.total_biaya_bahan ?? 0);
+  const hppPerPouch = Number(ringkasanEstimasi?.biaya_bahan_per_pouch ?? 0);
+
+  const currentStep =
+    activeDraft?.status === "confirmed" ? 3 : activeDraft ? 2 : 1;
 
   return (
     <div className="dc-dash dc-dash--record">
@@ -95,85 +444,575 @@ export default function PencatatanPage() {
           <p className="dc-dash__nav-group">Lainnya</p>
           {[ ["Settings", "gear", "/dashboard/settings"], ["Bantuan", "help", "/dashboard/bantuan"] ].map(([label, icon, href]) => <Link key={label} href={href} className="dc-dash__nav-item"><Icon name={icon} /><span>{label}</span></Link>)}
         </nav>
-        <LogoutButton><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__account"><strong>Eka Cia</strong><small>Keluar</small></span></LogoutButton>
+        <LogoutButton><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt={`Foto ${ownerName}`} fill sizes="40px" /></span><span className="dc-record__account"><strong>{ownerName}</strong><small>Keluar</small></span></LogoutButton>
       </aside>
 
       <main className="dc-dash__main dc-record">
         <header className="dc-dash__topbar">
-          <div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div>
-          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div>
+          <div className="dc-dash__greeting"><h1>Halo, {ownerName}!</h1><p>Selamat datang di Dapoer Cia</p></div>
+          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt={`Foto ${ownerName}`} fill sizes="40px" /></span><span className="dc-record__owner"><strong>{ownerName}</strong><small>Pemilik</small></span></div>
         </header>
 
         <div className="dc-dash__page-head dc-record__page-head">
-          <div><h2>Pencatatan</h2><p>{activeTab === "estimate" ? "Rencanakan produksi atau periksa catatan belanja sebelum dikonfirmasi." : "Tulis atau unggah suara. Periksa hasilnya dulu, baru konfirmasi."}</p></div>
+          <div><h2>Pencatatan</h2><p>{activeTab === "estimate" ? "Rencanakan produksi berdasarkan resep aktif di database." : "Tulis atau unggah suara. Periksa hasilnya dulu, baru konfirmasi."}</p></div>
         </div>
 
         <section className="dc-record__workspace">
           <div className="dc-record__tabs" role="tablist" aria-label="Jenis pencatatan">
-            <button type="button" role="tab" aria-selected={activeTab === "estimate"} className={activeTab === "estimate" ? "is-active" : ""} onClick={() => { setActiveTab("estimate"); setNotice(""); }}>Estimasi produksi</button>
-            <button type="button" role="tab" aria-selected={activeTab === "shopping"} className={activeTab === "shopping" ? "is-active" : ""} onClick={() => { setActiveTab("shopping"); setNotice(""); }}>Catat belanja</button>
+            <button type="button" role="tab" aria-selected={activeTab === "estimate"} className={activeTab === "estimate" ? "is-active" : ""} onClick={() => { setActiveTab("estimate"); }}>Estimasi produksi</button>
+            <button type="button" role="tab" aria-selected={activeTab === "shopping"} className={activeTab === "shopping" ? "is-active" : ""} onClick={() => { setActiveTab("shopping"); }}>Catat belanja</button>
           </div>
 
           {activeTab === "estimate" ? (
             <div className="dc-record__content" role="tabpanel">
               <section className="dc-record__panel dc-record__estimator">
-                <div className="dc-record__panel-intro"><h3>Mau buat berapa pouch?</h3></div>
-                <form className="dc-record__estimate-form" onSubmit={(event) => { event.preventDefault(); const parsed = Math.max(1, Number(pouchCount) || 1); setEstimatedCount(parsed); setPouchCount(String(parsed)); setNotice(""); }}>
-                  <label><input className="dc-record__quantity" type="number" min="1" value={pouchCount} onChange={(event) => setPouchCount(event.target.value)} /><span>pouch / bungkus</span></label>
-                  <button type="submit" className="dc-dash__btn dc-dash__btn--red">Hitung estimasi</button>
+                <div className="dc-record__panel-intro">
+                  <h3>Mau buat berapa pouch?</h3>
+                </div>
+                <form className="dc-record__estimate-form" onSubmit={handleEstimateSubmit}>
+                  {products.length > 1 && (
+                    <label>
+                      <select
+                        aria-label="Pilih produk"
+                        className="dc-record__quantity"
+                        value={selectedProdukId}
+                        onChange={(event) => setSelectedProdukId(event.target.value)}
+                      >
+                        {products.map((prod) => (
+                          <option key={prod.id} value={prod.id}>
+                            {prod.nama_produk}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    <input
+                      className="dc-record__quantity"
+                      type="number"
+                      min="1"
+                      value={pouchCount}
+                      onChange={(event) => setPouchCount(event.target.value)}
+                      disabled={estimateSubmitting}
+                    />
+                    <span>pouch / bungkus</span>
+                  </label>
+                  <button
+                    type="submit"
+                    className="dc-dash__btn dc-dash__btn--red"
+                    disabled={estimateSubmitting || estimateLoading}
+                  >
+                    {estimateSubmitting ? "Menghitung..." : "Hitung estimasi"}
+                  </button>
                 </form>
-                <aside className="dc-record__example"><strong>Contoh hasil perhitungan</strong><span>Takaran dan harga hanya ilustrasi.<br />Belum menggunakan hasil AI nyata.</span></aside>
+                <aside className="dc-record__example">
+                  <strong>
+                    {estimateError
+                      ? "Perhatian estimasi"
+                      : currentEstimasi
+                      ? currentEstimasi.nama_produk ||
+                        hasilPrediksi?.produk?.nama_produk ||
+                        "Estimasi tersimpan"
+                      : "Perhitungan resep database"}
+                  </strong>
+                  <span>
+                    {estimateError ? (
+                      estimateError
+                    ) : currentEstimasi ? (
+                      <>
+                        Resep v
+                        {currentEstimasi.resep_versi ||
+                          hasilPrediksi?.resep?.versi ||
+                          1}{" "}
+                        · Status: {currentEstimasi.status}
+                        <br />
+                        Tersimpan di database PostgreSQL.
+                      </>
+                    ) : (
+                      <>
+                        Kebutuhan bahan dihitung langsung dari komposisi resep
+                        aktif di server.
+                      </>
+                    )}
+                  </span>
+                </aside>
               </section>
+
               <div className="dc-record__summary">
-                <article className="dc-record__summary-card"><span>Total biaya produksi</span><strong>{rupiah(totalCost)}</strong><small>Bahan + kemasan + operasional</small></article>
-                <article className="dc-record__summary-card"><span>HPP per pouch</span><strong>{rupiah(costPerPouch)}</strong><small>Biaya produksi ÷ jumlah pouch</small></article>
-                <article className="dc-record__summary-card dc-record__summary-card--green"><span>Hemat minyak</span><strong>{rupiah(18000 * scale)} / 20%</strong><small>{(4.5 * scale).toLocaleString("id-ID")} L → {(3.6 * scale).toLocaleString("id-ID")} L · hemat {(0.9 * scale).toLocaleString("id-ID")} L</small></article>
+                <article className="dc-record__summary-card">
+                  <span>Total biaya bahan</span>
+                  <strong>
+                    {estimateLoading
+                      ? "Memuat..."
+                      : formatRupiah(totalEstimasiCost)}
+                  </strong>
+                  <small>Berdasarkan harga rata-rata / acuan bahan</small>
+                </article>
+                <article className="dc-record__summary-card">
+                  <span>HPP bahan per pouch</span>
+                  <strong>
+                    {estimateLoading ? "Memuat..." : formatRupiah(hppPerPouch)}
+                  </strong>
+                  <small>Biaya bahan ÷ jumlah target pouch</small>
+                </article>
+                <article className="dc-record__summary-card dc-record__summary-card--green">
+                  <span>Ketersediaan stok</span>
+                  <strong>
+                    {estimateLoading
+                      ? "Memuat..."
+                      : ringkasanEstimasi
+                      ? ringkasanEstimasi.semua_stok_cukup
+                        ? "Stok cukup"
+                        : `${ringkasanEstimasi.jumlah_bahan_kurang} bahan kurang`
+                      : "Belum dihitung"}
+                  </strong>
+                  <small>
+                    {ringkasanEstimasi
+                      ? `${ringkasanEstimasi.total_jenis_bahan} jenis bahan dalam komposisi resep`
+                      : "Masukkan target pouch lalu klik Hitung estimasi"}
+                  </small>
+                </article>
               </div>
 
               <section className="dc-record__panel dc-record__ingredients">
-                <header className="dc-record__section-head"><div><h3>Kebutuhan 10 bahan untuk {estimatedCount} pouch</h3><p>Contoh takaran dan harga acuan, bukan resep final Ibu.</p></div></header>
-                <div className="dc-record__table-scroll"><table className="dc-record__table"><thead><tr><th>Nama bahan</th><th>Kebutuhan</th><th>Harga acuan</th><th>Satuan harga</th><th className="is-number">Biaya</th></tr></thead><tbody>
-                  {baseIngredients.map(([name, quantity, unit, price]) => {
-                    const scaledQuantity = quantity * scale;
-                    const quantityLabel = unit === "kg" && scaledQuantity < 0.1
-                      ? `${Math.round(scaledQuantity * 1000)} gram`
-                      : `${Number(scaledQuantity.toFixed(2)).toLocaleString("id-ID")} ${unit}`;
-                    return <tr key={name}><td>{name}</td><td>{quantityLabel}</td><td>{rupiah(price)}</td><td>per {unit}</td><td className="is-number">{rupiah(scaledQuantity * price)}</td></tr>;
-                  })}
-                </tbody><tfoot><tr><td colSpan="4">Bahan Rp 275.000 + kemasan Rp 30.000 + operasional Rp 25.000</td><td className="is-number">{rupiah(totalCost)}</td></tr></tfoot></table></div>
+                <header className="dc-record__section-head">
+                  <div>
+                    <h3>
+                      {currentEstimasi
+                        ? `Kebutuhan ${kebutuhanBahan.length} bahan untuk ${currentEstimasi.jumlah_target_pouch} ${
+                            currentEstimasi.satuan_produk || "pouch"
+                          }`
+                        : "Rincian kebutuhan bahan baku"}
+                    </h3>
+                    <p>
+                      {currentEstimasi
+                        ? `Dihitung dari komposisi resep aktif (${
+                            currentEstimasi.nama_produk ||
+                            hasilPrediksi?.produk?.nama_produk ||
+                            "Produk"
+                          }) dan saldo persediaan aktual.`
+                        : "Belum ada estimasi produksi yang dihitung."}
+                    </p>
+                  </div>
+                </header>
+                <div className="dc-record__table-scroll">
+                  <table className="dc-record__table">
+                    <thead>
+                      <tr>
+                        <th>Nama bahan</th>
+                        <th>Kebutuhan</th>
+                        <th>Biaya satuan dasar</th>
+                        <th>Stok tersedia</th>
+                        <th className="is-number">Biaya</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {estimateLoading && (
+                        <tr>
+                          <td colSpan="5">
+                            Memuat data estimasi produksi dari server...
+                          </td>
+                        </tr>
+                      )}
+                      {!estimateLoading && kebutuhanBahan.length === 0 && (
+                        <tr>
+                          <td colSpan="5">
+                            {estimateError ||
+                              "Belum ada rincian estimasi produksi. Pastikan produk dan resep aktif tersedia di database, lalu klik Hitung estimasi."}
+                          </td>
+                        </tr>
+                      )}
+                      {!estimateLoading &&
+                        kebutuhanBahan.map((item) => (
+                          <tr key={item.bahan_baku_id}>
+                            <td>{item.nama_bahan}</td>
+                            <td>
+                              {Number(
+                                item.kebutuhan_jumlah_resep
+                              ).toLocaleString("id-ID")}{" "}
+                              {item.simbol_satuan_resep ||
+                                item.nama_satuan_resep}
+                            </td>
+                            <td>
+                              {formatRupiah(item.biaya_satuan_dasar)} /{" "}
+                              {item.satuan_dasar}
+                            </td>
+                            <td>
+                              {Number(item.stok_tersedia).toLocaleString(
+                                "id-ID"
+                              )}{" "}
+                              {item.satuan_dasar} ({item.status_stok})
+                            </td>
+                            <td className="is-number">
+                              {formatRupiah(item.total_biaya_bahan)}
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan="4">
+                          Total estimasi biaya bahan baku
+                          {currentEstimasi
+                            ? ` (${currentEstimasi.jumlah_target_pouch} ${
+                                currentEstimasi.satuan_produk || "pouch"
+                              })`
+                            : ""}
+                        </td>
+                        <td className="is-number">
+                          {formatRupiah(totalEstimasiCost)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               </section>
             </div>
           ) : (
             <div className="dc-record__content" role="tabpanel">
+              <datalist id="dc-bahan-master-options">
+                {masterBahan.map((b) => (
+                  <option key={b.id} value={b.nama_bahan} />
+                ))}
+              </datalist>
+
               <section className="dc-record__capture-grid">
                 <article className="dc-record__panel dc-record__capture-card">
                   <h3>Ketik catatan belanja</h3>
-                  <textarea aria-label="Catatan belanja" defaultValue="Beli terigu 5 kg @12.000, wijen 1 kg @75.000, dan minyak goreng 2 liter @20.000." />
-                  <div className="dc-record__capture-actions"><button type="button" className="dc-dash__btn dc-dash__btn--red" onClick={() => setNotice("Hasil contoh sudah disiapkan. Periksa draft sebelum konfirmasi.")}>Proses catatan</button><span>Contoh input teks</span></div>
+                  <textarea
+                    aria-label="Catatan belanja"
+                    value={noteText}
+                    onChange={(event) => setNoteText(event.target.value)}
+                    placeholder="Contoh: Beli terigu 5 kg @12.000, wijen 1 kg @75.000, dan minyak goreng 2 liter @20.000."
+                    disabled={isProcessingNote}
+                  />
+                  <div className="dc-record__capture-actions">
+                    <button
+                      type="button"
+                      className="dc-dash__btn dc-dash__btn--red"
+                      onClick={handleProcessNote}
+                      disabled={isProcessingNote}
+                    >
+                      {isProcessingNote ? "Memproses..." : "Proses catatan"}
+                    </button>
+                    <span>Diproses melalui AI Service backend</span>
+                  </div>
                 </article>
                 <article className="dc-record__panel dc-record__capture-card dc-record__photo-card">
                   <h3>Atau unggah voice note</h3>
-                  <div className="dc-record__voice-copy"><span className="dc-record__voice-icon"><Icon name="upload" size={22} /></span><div><strong>Pilih rekaman suara belanja Ibu.</strong><span>Sebutkan bahan, jumlah, satuan, dan harga.</span></div></div>
-                  <label className="dc-record__upload"><input type="file" accept="audio/*" onChange={(event) => setNotice(event.target.files?.[0] ? `Rekaman “${event.target.files[0].name}” siap diperiksa.` : "")} /><strong>Pilih voice note</strong></label>
+                  <div className="dc-record__voice-copy">
+                    <span className="dc-record__voice-icon">
+                      <Icon name="upload" size={22} />
+                    </span>
+                    <div>
+                      <strong>Pilih rekaman suara belanja Ibu.</strong>
+                      <span>Sebutkan bahan, jumlah, satuan, dan harga.</span>
+                    </div>
+                  </div>
+                  <label className="dc-record__upload">
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      onChange={handleVoiceUpload}
+                      disabled={isProcessingNote}
+                    />
+                    <strong>
+                      {isProcessingNote ? "Memproses..." : "Pilih voice note"}
+                    </strong>
+                  </label>
                   <small>Gunakan teks atau suara, tidak perlu keduanya.</small>
                 </article>
               </section>
-              {notice && <p className="dc-record__notice" role="status">{notice}</p>}
 
-              <div className="dc-record__steps"><span>1. Masukkan catatan</span><span className="is-current">2. Periksa draft</span><span>3. Konfirmasi</span></div>
+              {notice && (
+                <p
+                  className="dc-record__notice"
+                  role={isErrorNotice ? "alert" : "status"}
+                  style={isErrorNotice ? { color: "#c94135" } : undefined}
+                >
+                  {notice}
+                </p>
+              )}
+
+              <div className="dc-record__steps">
+                <span className={currentStep === 1 ? "is-current" : "is-done"}>
+                  1. Masukkan catatan
+                </span>
+                <span
+                  className={
+                    currentStep === 2
+                      ? "is-current"
+                      : currentStep > 2
+                      ? "is-done"
+                      : ""
+                  }
+                >
+                  2. Periksa draft
+                </span>
+                <span className={currentStep === 3 ? "is-current" : ""}>
+                  3. Konfirmasi
+                </span>
+              </div>
+
               <section className="dc-record__panel dc-record__draft-panel">
-                <header className="dc-record__section-head"><div><h3>Draft belanja · Perlu dicek</h3><p>Hasil contoh dari teks di atas. Klik isian untuk memperbaiki bahan, jumlah, satuan, atau harga.</p></div></header>
-                <div className="dc-record__table-scroll"><table className="dc-record__table dc-record__draft-table"><thead><tr><th>Nama bahan</th><th>Jumlah</th><th>Satuan</th><th>Harga / satuan</th><th>Subtotal</th><th>Pemeriksaan harga</th></tr></thead><tbody>
-                  {draft.map((item, index) => {
-                    const difference = Math.round(((Number(item.price || 0) - item.reference) / item.reference) * 100);
-                    const flagged = difference > 15;
-                    return <tr key={`${item.name}-${index}`} className={flagged ? "is-flagged" : ""}><td><input aria-label={`Nama bahan ${index + 1}`} value={item.name} onChange={(event) => updateDraft(index, "name", event.target.value)} /></td><td><input aria-label={`Jumlah ${index + 1}`} type="number" min="0" value={item.qty} onChange={(event) => updateDraft(index, "qty", event.target.value)} /></td><td><select aria-label={`Satuan ${index + 1}`} value={item.unit} onChange={(event) => updateDraft(index, "unit", event.target.value)}><option>kg</option><option>liter</option><option>butir</option><option>pcs</option></select></td><td><input aria-label={`Harga satuan ${index + 1}`} type="number" min="0" value={item.price} onChange={(event) => updateDraft(index, "price", event.target.value)} /><small>Acuan {rupiah(item.reference)} / {item.unit}</small></td><td className="dc-record__subtotal">{rupiah(Number(item.qty || 0) * Number(item.price || 0))}</td><td><strong className={flagged ? "dc-record__price-check is-high" : "dc-record__price-check"}>{flagged ? `+${difference}% · Periksa harga` : "Sesuai acuan"}</strong><small>{flagged ? "Melebihi batas ±15%" : "Selisih 0%"}</small></td></tr>;
-                  })}
-                </tbody><tfoot><tr><td colSpan="5">Total draft belanja</td><td className="dc-record__total">{rupiah(draftTotal)}</td></tr></tfoot></table></div>
+                <header className="dc-record__section-head">
+                  <div>
+                    <h3>
+                      {activeDraft?.status === "confirmed"
+                        ? "Draft belanja · Sudah dikonfirmasi"
+                        : activeDraft
+                        ? "Draft belanja · Perlu dicek"
+                        : "Draft belanja · Belum ada draft aktif"}
+                    </h3>
+                    <p>
+                      {activeDraft
+                        ? "Klik isian untuk memperbaiki bahan, jumlah, satuan, atau harga sebelum konfirmasi ke database."
+                        : "Masukkan catatan belanja di atas lalu klik Proses catatan untuk membuat draft dari AI."}
+                    </p>
+                  </div>
+                </header>
+                <div className="dc-record__table-scroll">
+                  <table className="dc-record__table dc-record__draft-table">
+                    <thead>
+                      <tr>
+                        <th>Nama bahan</th>
+                        <th>Jumlah</th>
+                        <th>Satuan</th>
+                        <th>Harga / satuan</th>
+                        <th>Subtotal</th>
+                        <th>Pemeriksaan harga</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {draftRows.length === 0 && (
+                        <tr>
+                          <td colSpan="6">
+                            {isProcessingNote
+                              ? "Sedang mengekstraksi catatan belanja menjadi draft..."
+                              : "Belum ada item draft belanja. Ketik catatan belanja di atas lalu klik Proses catatan."}
+                          </td>
+                        </tr>
+                      )}
+                      {draftRows.map((item, index) => {
+                        const isReadOnly =
+                          !activeDraft || activeDraft.status !== "draft";
+                        const isUnmatched = item.match_status !== "matched";
+                        const isUnitUnmatched = !isUnmatched && !item.unit_matched;
+                        const isPriceWarning = item.status_harga === "warning";
+                        const flagged =
+                          isUnmatched || isUnitUnmatched || isPriceWarning;
+
+                        let statusTitle = "Sesuai acuan";
+                        let statusNote =
+                          item.selisih_persen !== null
+                            ? `Selisih ${
+                                item.selisih_persen > 0
+                                  ? `+${item.selisih_persen}`
+                                  : item.selisih_persen
+                              }%`
+                            : "Harga acuan belum tersedia";
+
+                        if (isUnmatched) {
+                          statusTitle = "Bahan belum cocok master";
+                          statusNote = "Sesuaikan nama dengan master bahan baku";
+                        } else if (isUnitUnmatched) {
+                          statusTitle = "Satuan belum terdaftar";
+                          statusNote = `Gunakan satuan terdaftar (${
+                            item.satuan_dasar || "-"
+                          })`;
+                        } else if (isPriceWarning) {
+                          const pctText =
+                            item.selisih_persen !== null
+                              ? `${
+                                  item.selisih_persen > 0
+                                    ? `+${item.selisih_persen}`
+                                    : item.selisih_persen
+                                }% · `
+                              : "";
+                          statusTitle = `${pctText}Periksa harga`;
+                          statusNote = "Melebihi batas ±15%";
+                        }
+
+                        const rowSubtotal =
+                          Number(item.qty || 0) * Number(item.price || 0);
+
+                        return (
+                          <tr
+                            key={item.item_id || `${item.name}-${index}`}
+                            className={flagged ? "is-flagged" : ""}
+                          >
+                            <td>
+                              <input
+                                list="dc-bahan-master-options"
+                                aria-label={`Nama bahan ${index + 1}`}
+                                value={item.name}
+                                disabled={isReadOnly}
+                                onChange={(event) =>
+                                  updateDraftRow(
+                                    index,
+                                    "name",
+                                    event.target.value
+                                  )
+                                }
+                                onBlur={() => {
+                                  if (draftDirty) {
+                                    syncDraftToBackend(draftRows).catch(
+                                      () => {}
+                                    );
+                                  }
+                                }}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                aria-label={`Jumlah ${index + 1}`}
+                                type="number"
+                                min="0.0001"
+                                step="any"
+                                value={item.qty}
+                                disabled={isReadOnly}
+                                onChange={(event) =>
+                                  updateDraftRow(
+                                    index,
+                                    "qty",
+                                    event.target.value
+                                  )
+                                }
+                                onBlur={() => {
+                                  if (draftDirty) {
+                                    syncDraftToBackend(draftRows).catch(
+                                      () => {}
+                                    );
+                                  }
+                                }}
+                              />
+                            </td>
+                            <td>
+                              <select
+                                aria-label={`Satuan ${index + 1}`}
+                                value={item.unit}
+                                disabled={isReadOnly}
+                                onChange={(event) => {
+                                  const nextVal = event.target.value;
+                                  const nextRows = draftRows.map((r, rIdx) =>
+                                    rIdx === index ? { ...r, unit: nextVal } : r
+                                  );
+                                  setConfirmed(false);
+                                  setDraftDirty(true);
+                                  setDraftRows(nextRows);
+                                  syncDraftToBackend(nextRows).catch(() => {});
+                                }}
+                              >
+                                {unitOptions.map((u) => (
+                                  <option key={u} value={u}>
+                                    {u}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td>
+                              <input
+                                aria-label={`Harga satuan ${index + 1}`}
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={item.price}
+                                disabled={isReadOnly}
+                                onChange={(event) =>
+                                  updateDraftRow(
+                                    index,
+                                    "price",
+                                    event.target.value
+                                  )
+                                }
+                                onBlur={() => {
+                                  if (draftDirty) {
+                                    syncDraftToBackend(draftRows).catch(
+                                      () => {}
+                                    );
+                                  }
+                                }}
+                              />
+                              <small>
+                                {item.reference !== null && item.reference > 0
+                                  ? `Acuan ${formatRupiah(item.reference)} / ${
+                                      item.satuan_dasar || item.unit
+                                    }`
+                                  : "Acuan belum tersedia"}
+                              </small>
+                            </td>
+                            <td className="dc-record__subtotal">
+                              {formatRupiah(rowSubtotal)}
+                            </td>
+                            <td>
+                              <strong
+                                className={
+                                  flagged
+                                    ? "dc-record__price-check is-high"
+                                    : "dc-record__price-check"
+                                }
+                              >
+                                {statusTitle}
+                              </strong>
+                              <small>{statusNote}</small>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan="5">Total draft belanja</td>
+                        <td className="dc-record__total">
+                          {formatRupiah(draftTotal)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               </section>
+
               <section className="dc-record__panel dc-record__confirm-panel">
-                <label className="dc-record__consent"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} /><span><strong>Saya sudah memeriksa semua item dan selisih harganya.</strong><small>Centang setelah harga yang ditandai sudah diperiksa atau diperbaiki.</small></span></label>
-                <button type="button" className="dc-dash__btn dc-dash__btn--red" disabled={!confirmed} onClick={() => setNotice("Draft belanja sudah dikonfirmasi. Penyimpanan transaksi belum terhubung.")}>Konfirmasi draft</button>
+                <label className="dc-record__consent">
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    disabled={
+                      !activeDraft ||
+                      activeDraft.status !== "draft" ||
+                      draftRows.length === 0 ||
+                      isConfirmingDraft
+                    }
+                    onChange={(event) => setConfirmed(event.target.checked)}
+                  />
+                  <span>
+                    <strong>
+                      Saya sudah memeriksa semua item dan selisih harganya.
+                    </strong>
+                    <small>
+                      Centang setelah seluruh bahan, satuan, dan harga yang
+                      ditandai sudah diperiksa atau diperbaiki.
+                    </small>
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  className="dc-dash__btn dc-dash__btn--red"
+                  disabled={
+                    !activeDraft ||
+                    activeDraft.status !== "draft" ||
+                    !confirmed ||
+                    isConfirmingDraft ||
+                    isSyncingDraft
+                  }
+                  onClick={handleConfirmDraft}
+                >
+                  {isConfirmingDraft
+                    ? "Menyimpan..."
+                    : activeDraft?.status === "confirmed"
+                    ? "Terkonfirmasi"
+                    : "Konfirmasi draft"}
+                </button>
               </section>
             </div>
           )}
