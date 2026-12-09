@@ -127,20 +127,13 @@ export default function Gallery() {
   const [slotIndices, setSlotIndices] = useState(() =>
     GALLERY_SLOTS.map(() => 0)
   );
-  const [isPaused, setIsPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(null);
 
   useEffect(() => {
-    if (isPaused || activeIndex !== null) return undefined;
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return undefined;
-    }
+    if (activeIndex !== null) return undefined;
 
     let step = 0;
-    const timer = window.setInterval(() => {
+    const advanceNextSlot = () => {
       const slotToAdvance = step % GALLERY_SLOTS.length;
       step += 1;
       setSlotIndices((prev) =>
@@ -150,10 +143,16 @@ export default function Gallery() {
             : current
         )
       );
-    }, 1700);
+    };
 
-    return () => window.clearInterval(timer);
-  }, [isPaused, activeIndex]);
+    const initialTimer = window.setTimeout(advanceNextSlot, 1200);
+    const intervalTimer = window.setInterval(advanceNextSlot, 1100);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(intervalTimer);
+    };
+  }, [activeIndex]);
 
   useEffect(() => {
     if (activeIndex === null) return undefined;
@@ -199,11 +198,7 @@ export default function Gallery() {
           <p>Mengenal Bu Eka dan Onde Ketawa Unyil dari dekat.</p>
         </Reveal>
 
-        <div
-          className="dc-gallery__grid"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-        >
+        <div className="dc-gallery__grid">
           {GALLERY_SLOTS.map((slot, slotIdx) => {
             const currentPhotoIdx = slotIndices[slotIdx];
             const currentPhoto = slot.photos[currentPhotoIdx];
@@ -226,21 +221,33 @@ export default function Gallery() {
                   }
                 }}
               >
-                {slot.photos.map((photo, photoIdx) => (
-                  <div
-                    key={photo.src}
-                    className={`dc-gallery__slide${photoIdx === currentPhotoIdx ? " is-active" : ""}`}
-                    aria-hidden={photoIdx !== currentPhotoIdx}
-                  >
-                    <Image
-                      src={photo.src}
-                      alt={photo.alt}
-                      fill
-                      sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 380px"
-                      style={{ objectPosition: photo.position }}
-                    />
-                  </div>
-                ))}
+                {slot.photos.map((photo, photoIdx) => {
+                  const isActive = photoIdx === currentPhotoIdx;
+                  return (
+                    <div
+                      key={photo.src}
+                      className={`dc-gallery__slide${isActive ? " is-active" : ""}`}
+                      aria-hidden={!isActive}
+                      style={{
+                        position: "absolute",
+                        inset: 0,
+                        opacity: isActive ? 1 : 0,
+                        zIndex: isActive ? 1 : 0,
+                        transition: "opacity 0.8s ease-in-out",
+                        pointerEvents: "none",
+                      }}
+                    >
+                      <Image
+                        src={photo.src}
+                        alt={photo.alt}
+                        fill
+                        loading="eager"
+                        sizes="(max-width: 700px) 100vw, (max-width: 1000px) 50vw, 380px"
+                        style={{ objectPosition: photo.position }}
+                      />
+                    </div>
+                  );
+                })}
                 <figcaption>{currentPhoto.title}</figcaption>
               </Reveal>
             );

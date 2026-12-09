@@ -52,6 +52,7 @@ export default function OrderSection() {
       id="order"
       className="dc-order"
       aria-labelledby="order-section-heading"
+      style={{ overflow: "hidden" }}
     >
       <div className="dc-order__ring-left" aria-hidden="true" />
 
@@ -62,8 +63,14 @@ export default function OrderSection() {
             alt="Kemasan Onde Ketawa Unyil Dapoer Cia Netto 100g"
             width={536}
             height={697}
-            sizes="(max-width: 960px) 340px, 536px"
+            sizes="(max-width: 960px) 340px, 340px"
             className="dc-order__pack-img"
+            style={{
+              position: "relative",
+              width: "340px",
+              maxWidth: "100%",
+              height: "auto",
+            }}
           />
         </Reveal>
 
