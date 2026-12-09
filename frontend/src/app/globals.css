@@ -3,9 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #18191f;
-  --dc-red: #f73229;
-  --dc-red-hover: #e0271e;
-  --dc-red-deep: #df2020;
+  --dc-red: #e5685e;
+  --dc-red-hover: #d9564d;
+  --dc-red-deep: #c84b43;
   --dc-hero-copy: #666b76;
   --dc-pink-soft: #fffdfa;
   --dc-pink-accent: #fff8f4;
@@ -365,7 +365,7 @@ body {
 .dc-testimonials {
   --testi-card-w: 396px;
   position: relative;
-  background-color: #fffaf7;
+  background-color: #fff1ee;
   padding: 68px 0 58px;
   overflow: hidden;
 }
@@ -615,7 +615,7 @@ body {
    ========================================================================== */
 .dc-gallery {
   padding: 34px 24px 82px;
-  background: #faf8f6;
+  background: #fffaf8;
 }
 
 .dc-gallery__inner {
@@ -935,7 +935,7 @@ body {
    ========================================================================== */
 .dc-guide {
   position: relative;
-  background-color: #fffaf7;
+  background-color: #fff1ee;
   padding: 76px 24px 82px;
   z-index: 8;
 }
