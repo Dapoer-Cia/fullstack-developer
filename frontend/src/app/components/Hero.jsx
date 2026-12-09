@@ -9,7 +9,7 @@ export default function Hero() {
       <div className="dc-hero__inner">
         <div className="dc-hero__content">
           <h1 id="hero-heading" className="dc-hero__title dc-rise">
-            Dapoer Cia
+            Dapoer <span className="dc-hero__title-accent">Cia</span>
           </h1>
 
           <p className="dc-hero__desc dc-rise" style={{ "--delay": "110ms" }}>
@@ -26,7 +26,7 @@ export default function Hero() {
           </a>
         </div>
 
-        <div className="dc-hero__visual">
+        <div className="dc-hero__visual dc-rise" style={{ "--delay": "160ms" }}>
           <div className="dc-hero__composition">
             <Image
               src="/images/Group 6.png"

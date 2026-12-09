@@ -61,31 +61,9 @@ export default function Navbar() {
             <a
               href="/dashboard"
               className="dc-icon-circle dc-icon-circle--dashboard"
-              aria-label="Masuk ke dashboard"
+              aria-label="Masuk ke Dashboard Bu Eka"
             >
-              Dashboard
-            </a>
-
-            <a
-              href="/login"
-              className="dc-icon-circle"
-              aria-label="Masuk untuk memesan produk Dapoer Cia"
-            >
-              <span className="dc-icon-circle__badge" aria-hidden="true" />
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M6 7h12l1 13H5L6 7Z" />
-                <path d="M9 7V5a3 3 0 0 1 6 0v2" />
-              </svg>
+              Dashboard Bu Eka
             </a>
 
             <button
