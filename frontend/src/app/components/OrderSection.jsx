@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Reveal from "./Reveal";
 import { getWhatsappHref } from "@/lib/whatsapp";
@@ -15,15 +15,24 @@ function formatRupiah(amount) {
 
 export default function OrderSection() {
   const [quantity, setQuantity] = useState(MIN_QUANTITY);
+  const [pulseKey, setPulseKey] = useState(0);
+
+  useEffect(() => {
+    if (quantity === MIN_QUANTITY && pulseKey === 0) return undefined;
+    const timer = window.setTimeout(() => setPulseKey(0), 300);
+    return () => window.clearTimeout(timer);
+  }, [quantity, pulseKey]);
 
   const totalPrice = quantity * PRICE_PER_POUCH;
 
   const handleDecrement = () => {
     setQuantity((prev) => Math.max(MIN_QUANTITY, prev - 1));
+    setPulseKey((k) => k + 1);
   };
 
   const handleIncrement = () => {
     setQuantity((prev) => prev + 1);
+    setPulseKey((k) => k + 1);
   };
 
   const orderMessage = [
@@ -83,7 +92,12 @@ export default function OrderSection() {
               </button>
 
               <div className="dc-stepper__value-box" aria-live="polite">
-                <span className="dc-stepper__count">{quantity}</span>
+                <span
+                  key={`count-${pulseKey}`}
+                  className={`dc-stepper__count${pulseKey ? " is-updated" : ""}`}
+                >
+                  {quantity}
+                </span>
                 <span className="dc-stepper__unit">Pouch</span>
               </div>
 
@@ -99,7 +113,10 @@ export default function OrderSection() {
 
             <div className="dc-order__price-box" aria-live="polite">
               <span className="dc-order__price-caption">Perkiraan Total:</span>
-              <span className="dc-order__price-total">
+              <span
+                key={`price-${pulseKey}`}
+                className={`dc-order__price-total${pulseKey ? " is-updated" : ""}`}
+              >
                 {formatRupiah(totalPrice)}
               </span>
             </div>
