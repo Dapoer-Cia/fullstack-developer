@@ -2,30 +2,47 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AUTH_API_BASE_URL } from "@/lib/auth";
+import { authApi } from "@/lib/api";
+import { AdminSessionContext } from "./AdminSessionContext";
 
 export default function DashboardLayout({ children }) {
   const router = useRouter();
+  const [admin, setAdmin] = useState(null);
   const [authenticated, setAuthenticated] = useState(false);
 
   useEffect(() => {
     let active = true;
 
-    fetch(`${AUTH_API_BASE_URL}/auth/me`, {
-      credentials: "include",
-      cache: "no-store",
-    })
-      .then((response) => {
-        if (!response.ok) {
+    authApi
+      .me()
+      .then((payload) => {
+        if (!active) return;
+        const adminData = payload?.data?.admin || null;
+        if (!adminData) {
           router.replace("/login");
           return;
         }
-        if (active) setAuthenticated(true);
+        setAdmin(adminData);
+        setAuthenticated(true);
       })
-      .catch(() => router.replace("/login"));
+      .catch(() => {
+        if (active) {
+          router.replace("/login");
+        }
+      });
+
+    function handleUnauthorized() {
+      if (!active) return;
+      setAuthenticated(false);
+      setAdmin(null);
+      router.replace("/login");
+    }
+
+    window.addEventListener("dc:unauthorized", handleUnauthorized);
 
     return () => {
       active = false;
+      window.removeEventListener("dc:unauthorized", handleUnauthorized);
     };
   }, [router]);
 
@@ -37,5 +54,9 @@ export default function DashboardLayout({ children }) {
     );
   }
 
-  return children;
+  return (
+    <AdminSessionContext.Provider value={admin}>
+      {children}
+    </AdminSessionContext.Provider>
+  );
 }

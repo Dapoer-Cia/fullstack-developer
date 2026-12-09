@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AUTH_API_BASE_URL } from "@/lib/auth";
+import { authApi, formatApiError } from "@/lib/api";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -13,8 +13,27 @@ export default function LoginForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    authApi
+      .me()
+      .then((res) => {
+        if (active && res?.data?.admin) {
+          router.replace("/dashboard");
+        }
+      })
+      .catch(() => {
+        // Sesi belum aktif, tetap tampilkan halaman login
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setNotice("");
     setError("");
     setIsSubmitting(true);
@@ -22,28 +41,19 @@ export default function LoginForm() {
     const formData = new FormData(event.currentTarget);
 
     try {
-      const response = await fetch(`${AUTH_API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          email: formData.get("email"),
-          password: formData.get("password"),
-        }),
+      await authApi.login({
+        email: String(formData.get("email") || "").trim(),
+        password: String(formData.get("password") || ""),
       });
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.message || "Login gagal. Periksa email dan kata sandi.");
-      }
 
       router.replace("/dashboard");
       router.refresh();
     } catch (loginError) {
       setError(
-        loginError instanceof TypeError
-          ? "Tidak dapat terhubung ke server. Coba lagi sebentar."
-          : loginError.message || "Login gagal. Coba lagi.",
+        formatApiError(
+          loginError,
+          "Login gagal. Periksa email dan kata sandi."
+        )
       );
     } finally {
       setIsSubmitting(false);
