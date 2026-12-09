@@ -3,9 +3,9 @@
 :root {
   --background: #ffffff;
   --foreground: #18191f;
-  --dc-red: #e5685e;
-  --dc-red-hover: #d9564d;
-  --dc-red-deep: #c84b43;
+  --dc-red: #ff8080;
+  --dc-red-hover: #ef7070;
+  --dc-red-deep: #d95f5f;
   --dc-hero-copy: #666b76;
   --dc-pink-soft: #fffdfa;
   --dc-pink-accent: #fff8f4;
@@ -309,7 +309,7 @@ body {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-decoration: none;
-  box-shadow: 0 6px 16px rgba(247, 50, 41, 0.16);
+  box-shadow: 0 6px 16px rgba(255, 128, 128, 0.2);
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
@@ -591,7 +591,7 @@ body {
   display: block;
   padding: 15px 18px 16px;
   border-radius: 16px;
-  background: #f4342b;
+  background: var(--dc-red);
   color: #fff;
   box-shadow: 0 8px 20px rgba(118, 20, 13, 0.2);
 }
@@ -736,7 +736,7 @@ body {
   width: 286px;
   height: 286px;
   border-radius: 50%;
-  border: 64px solid rgba(247, 50, 41, 0.12);
+  border: 64px solid rgba(255, 128, 128, 0.18);
   pointer-events: none;
   z-index: 18;
 }
@@ -899,7 +899,7 @@ body {
   text-decoration: none;
   border: none;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(247, 50, 41, 0.16);
+  box-shadow: 0 6px 18px rgba(255, 128, 128, 0.2);
   transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
@@ -947,7 +947,7 @@ body {
   width: 284px;
   height: 284px;
   border-radius: 50%;
-  border: 64px solid rgba(247, 50, 41, 0.1);
+  border: 64px solid rgba(255, 128, 128, 0.16);
   pointer-events: none;
   z-index: 15;
 }
