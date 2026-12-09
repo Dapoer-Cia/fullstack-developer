@@ -1,6 +1,7 @@
 import app from "./app.js";
 import pool from "./config/database.js";
 import env from "./config/env.js";
+import "./modules/pembelian/services/aiProvider.js";
 
 let server;
 let isShuttingDown = false;
