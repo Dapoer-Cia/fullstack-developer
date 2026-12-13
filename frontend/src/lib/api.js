@@ -1,8 +1,9 @@
-export const API_BASE_URL = (
+const rawApiBaseUrl =
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.NEXT_PUBLIC_API_BASE_URL ||
-  "http://localhost:5000/api/v1"
-).replace(/\/+$/, "");
+  (process.env.NODE_ENV === "production" ? "" : "http://localhost:5000/api/v1");
+
+export const API_BASE_URL = rawApiBaseUrl.replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(
@@ -39,6 +40,15 @@ export function formatApiError(error, fallback = "Terjadi kesalahan pada permint
 }
 
 function buildUrl(path, query) {
+  if (!API_BASE_URL) {
+    throw new ApiError(
+      "Konfigurasi NEXT_PUBLIC_API_URL belum diatur untuk environment production.",
+      {
+        status: 0,
+        isNetworkError: true,
+      }
+    );
+  }
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = new URL(`${API_BASE_URL}${normalizedPath}`);
 

@@ -68,15 +68,26 @@ export default function SettingsPage() {
   });
 
   useEffect(() => {
-    try {
-      const stored = JSON.parse(window.localStorage.getItem("dapoer-cia-settings") || "null");
-      if (stored?.business) setBusiness(stored.business);
-      if (stored?.owner) setOwner(stored.owner);
-      else if (admin?.nama) setOwner(admin.nama);
-      if (typeof stored?.largeText === "boolean") setLargeText(stored.largeText);
-    } catch {
-      if (admin?.nama) setOwner(admin.nama);
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const stored = JSON.parse(
+          window.localStorage.getItem("dapoer-cia-settings") || "null"
+        );
+        if (stored?.business) setBusiness(stored.business);
+        if (stored?.owner) setOwner(stored.owner);
+        else if (admin?.nama) setOwner(admin.nama);
+        if (typeof stored?.largeText === "boolean") {
+          setLargeText(stored.largeText);
+        }
+      } catch {
+        if (admin?.nama) setOwner(admin.nama);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [admin?.nama]);
 
   useEffect(() => {

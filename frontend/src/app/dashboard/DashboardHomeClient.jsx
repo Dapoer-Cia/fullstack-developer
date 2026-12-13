@@ -158,16 +158,20 @@ export default function DashboardHomeClient() {
     let active = true;
     const periodQuery = selectedMonth === "all" ? {} : { bulan: selectedMonth };
 
-    setLoading(true);
-    setError("");
-
-    Promise.all([
-      dashboardApi.summary(periodQuery),
-      dashboardApi.recentTransactions({ ...periodQuery, limit: 5 }),
-      estimasiApi.list({ limit: 1 }),
-    ])
-      .then(([summaryPayload, recentPayload, estimasiPayload]) => {
-        if (!active) return;
+    Promise.resolve()
+      .then(() => {
+        if (!active) return null;
+        setLoading(true);
+        setError("");
+        return Promise.all([
+          dashboardApi.summary(periodQuery),
+          dashboardApi.recentTransactions({ ...periodQuery, limit: 5 }),
+          estimasiApi.list({ limit: 1 }),
+        ]);
+      })
+      .then((results) => {
+        if (!active || !results) return;
+        const [summaryPayload, recentPayload, estimasiPayload] = results;
         setSummary(summaryPayload?.data || null);
         setRecentTransactions(recentPayload?.data?.items || []);
         setLatestEstimasi(estimasiPayload?.data?.items?.[0] || null);

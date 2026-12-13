@@ -28,6 +28,26 @@ const nonNegativeNumberSchema = (defaultValue) =>
     z.number().min(0)
   );
 
+const positiveIntSchema = (defaultValue, min = 1, max = 300000) =>
+  z.preprocess(
+    (value) =>
+      value === undefined || value === "" ? defaultValue : Number(value),
+    z.number().int().min(min).max(max)
+  );
+
+const optionalBooleanSchema = (defaultValue) =>
+  z.preprocess((value) => {
+    if (value === undefined || value === null || String(value).trim() === "") {
+      return defaultValue;
+    }
+    const normalized = String(value).trim().toLowerCase();
+    if (["true", "1", "yes"].includes(normalized)) return true;
+    if (["false", "0", "no"].includes(normalized)) return false;
+    return value;
+  }, z.boolean());
+
+const isVercelRuntime = Boolean(process.env.VERCEL);
+
 const envSchema = z
   .object({
     HOST: z.preprocess(
@@ -50,11 +70,45 @@ const envSchema = z
       },
       z.url("FRONTEND_URL must be a valid URL")
     ),
-    DB_HOST: z.string().trim().min(1, "DB_HOST is required"),
+    CORS_ALLOWED_ORIGINS: optionalNonEmptyString(z.string().trim().min(1)),
+    COOKIE_SAME_SITE: optionalNonEmptyString(
+      z.preprocess(
+        (value) => String(value).trim().toLowerCase(),
+        z.enum(["none", "lax", "strict"])
+      )
+    ),
+    DATABASE_URL: optionalNonEmptyString(
+      z
+        .string()
+        .trim()
+        .refine(
+          (val) => /^postgres(ql)?:\/\//i.test(val),
+          "DATABASE_URL must be a valid PostgreSQL connection string (postgresql://...)"
+        )
+    ),
+    DB_HOST: optionalNonEmptyString(z.string().trim().min(1)),
     DB_PORT: portSchema(5432),
-    DB_NAME: z.string().trim().min(1, "DB_NAME is required"),
-    DB_USER: z.string().trim().min(1, "DB_USER is required"),
-    DB_PASSWORD: z.string().min(1, "DB_PASSWORD is required"),
+    DB_NAME: optionalNonEmptyString(z.string().trim().min(1)),
+    DB_USER: optionalNonEmptyString(z.string().trim().min(1)),
+    DB_PASSWORD: optionalNonEmptyString(z.string().min(1)),
+    DB_SSL: optionalNonEmptyString(
+      z.preprocess(
+        (value) => String(value).trim().toLowerCase(),
+        z.enum(["true", "false", "require", "no-verify"])
+      )
+    ),
+    DB_SSL_REJECT_UNAUTHORIZED: optionalBooleanSchema(true),
+    DB_POOL_MAX: positiveIntSchema(isVercelRuntime ? 3 : 10, 1, 50),
+    DB_IDLE_TIMEOUT_MS: positiveIntSchema(
+      isVercelRuntime ? 10000 : 30000,
+      1000,
+      300000
+    ),
+    DB_CONNECTION_TIMEOUT_MS: positiveIntSchema(
+      isVercelRuntime || process.env.NODE_ENV === "production" ? 10000 : 5000,
+      1000,
+      60000
+    ),
     JWT_SECRET: z
       .string()
       .min(32, "JWT_SECRET must contain at least 32 characters"),
@@ -108,15 +162,39 @@ const envSchema = z
           "FRONTEND_URL cannot point to localhost when NODE_ENV is production",
       });
     }
+
+    if (!data.DATABASE_URL) {
+      const requiredDbFields = [
+        ["DB_HOST", data.DB_HOST],
+        ["DB_NAME", data.DB_NAME],
+        ["DB_USER", data.DB_USER],
+        ["DB_PASSWORD", data.DB_PASSWORD],
+      ];
+      for (const [field, value] of requiredDbFields) {
+        if (!value) {
+          ctx.addIssue({
+            code: "custom",
+            path: [field],
+            message: `${field} is required when DATABASE_URL is not provided`,
+          });
+        }
+      }
+    }
   });
 
 const parsedEnv = envSchema.safeParse(process.env);
 
 if (!parsedEnv.success) {
-  console.error("Invalid environment configuration:");
-  for (const issue of parsedEnv.error.issues) {
+  const details = parsedEnv.error.issues.map((issue) => {
     const field = issue.path.join(".") || "environment";
-    console.error(`- ${field}: ${issue.message}`);
+    return `- ${field}: ${issue.message}`;
+  });
+  console.error("Invalid environment configuration:\n" + details.join("\n"));
+
+  if (isVercelRuntime) {
+    throw new Error(
+      `Invalid environment configuration:\n${details.join("\n")}`
+    );
   }
   process.exit(1);
 }

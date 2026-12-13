@@ -49,17 +49,21 @@ export default function LaporanPage() {
     let active = true;
     const periodQuery = selectedMonth === "all" ? {} : { bulan: selectedMonth };
 
-    setLoading(true);
-    setError("");
-
-    Promise.all([
-      laporanApi.labaRugi(periodQuery),
-      laporanApi.produkTerjual({ ...periodQuery, limit: 20 }),
-      laporanApi.pengeluaran({ ...periodQuery, limit: 20 }),
-      laporanApi.penjualan({ ...periodQuery, limit: 1 }),
-    ])
-      .then(([lrRes, prodRes, expRes, saleRes]) => {
-        if (!active) return;
+    Promise.resolve()
+      .then(() => {
+        if (!active) return null;
+        setLoading(true);
+        setError("");
+        return Promise.all([
+          laporanApi.labaRugi(periodQuery),
+          laporanApi.produkTerjual({ ...periodQuery, limit: 20 }),
+          laporanApi.pengeluaran({ ...periodQuery, limit: 20 }),
+          laporanApi.penjualan({ ...periodQuery, limit: 1 }),
+        ]);
+      })
+      .then((results) => {
+        if (!active || !results) return;
+        const [lrRes, prodRes, expRes, saleRes] = results;
         setLabaRugi(lrRes?.data?.ringkasan || null);
         setProductSales(prodRes?.data?.items || []);
         setExpenseItems(expRes?.data?.items || []);

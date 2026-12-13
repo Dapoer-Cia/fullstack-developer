@@ -1,10 +1,11 @@
-import pool from "../config/database.js";
-import env from "../config/env.js";
+import pool, { getDatabaseDisplayName } from "../config/database.js";
 import { runMigrations } from "./migrationRunner.js";
 
 async function executeMigrations() {
   try {
-    console.log(`Running database migrations on "${env.DB_NAME}"...`);
+    console.log(
+      `Running database migrations on "${getDatabaseDisplayName()}"...`
+    );
 
     const result = await runMigrations();
 

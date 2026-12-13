@@ -67,7 +67,15 @@ export default function PesananPage() {
   }, [selectedMonth]);
 
   useEffect(() => {
-    fetchOrders();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        fetchOrders();
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchOrders]);
 
   const doneCount = useMemo(
