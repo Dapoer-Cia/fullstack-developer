@@ -2,6 +2,7 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import env from "./config/env.js";
+import "./modules/pembelian/services/aiProvider.js";
 import apiRoutes from "./routes/index.js";
 
 const app = express();
@@ -18,22 +19,51 @@ app.use(
     credentials: true,
   })
 );
+
 app.use((req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
 
-  // Browser requests authenticated by cookies must originate from the configured frontend.
+  const origin = req.get("origin");
+  const secFetchSite = (req.get("sec-fetch-site") || "").toLowerCase();
+  const hasCookie = Boolean(req.get("cookie"));
   const authorization = req.get("authorization") || "";
-  if (authorization.startsWith("Bearer ")) return next();
+  const hasBearer = authorization.startsWith("Bearer ");
+  const hasTelegramSecretHeader = Boolean(
+    req.get("x-telegram-bot-api-secret-token")
+  );
 
-  if (req.get("origin") !== trustedFrontendOrigin) {
+  // Reject cross-site browser requests explicitly.
+  if (secFetchSite === "cross-site") {
     return res.status(403).json({
       success: false,
-      message: "Request origin is not allowed",
+      message: "Cross-site request is not allowed",
     });
   }
 
-  return next();
+  // If an Origin header is sent (browser request), it must match the configured frontend origin.
+  if (origin) {
+    if (origin !== trustedFrontendOrigin) {
+      return res.status(403).json({
+        success: false,
+        message: "Request origin is not allowed",
+      });
+    }
+    return next();
+  }
+
+  // Non-browser service-to-service requests (Bearer token or Telegram service header)
+  // without cookies/browser Origin proceed to route-level authentication middleware.
+  if (!hasCookie && (hasBearer || hasTelegramSecretHeader)) {
+    return next();
+  }
+
+  // Reject mutating requests without a trusted browser Origin or non-browser service credential.
+  return res.status(403).json({
+    success: false,
+    message: "Request origin is not allowed",
+  });
 });
+
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
@@ -57,7 +87,7 @@ app.use((err, _req, res, _next) => {
   if (err.type === "entity.too.large") {
     return res.status(413).json({
       success: false,
-      message: "Request payload exceeds the 1mb limit",
+      message: err.publicMessage || "Request payload exceeds the size limit",
     });
   }
 

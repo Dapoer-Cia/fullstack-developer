@@ -27,9 +27,18 @@ export function mapKomposisiRow(row) {
 
   const jumlah = Number(row.jumlah);
   const faktorKonversi = Number(row.faktor_konversi);
-  const jumlahDasar = roundTo(jumlah * faktorKonversi, 4);
+  const konversiTervalidasi =
+    row.konversi_tervalidasi !== undefined
+      ? Boolean(row.konversi_tervalidasi)
+      : true;
+  const jumlahDasar = konversiTervalidasi
+    ? roundTo(jumlah * faktorKonversi, 4)
+    : null;
   const hargaReferensi = Number(row.harga_referensi);
-  const estimasiBiayaReferensi = roundTo(jumlahDasar * hargaReferensi, 2);
+  const estimasiBiayaReferensi =
+    konversiTervalidasi && hargaReferensi > 0
+      ? roundTo(jumlahDasar * hargaReferensi, 2)
+      : null;
 
   return {
     id: row.id,
@@ -43,6 +52,7 @@ export function mapKomposisiRow(row) {
     nama_satuan: row.nama_satuan,
     simbol_satuan: row.simbol_satuan,
     faktor_konversi: faktorKonversi,
+    konversi_tervalidasi: konversiTervalidasi,
     jumlah,
     jumlah_dasar: jumlahDasar,
     estimasi_biaya_referensi: estimasiBiayaReferensi,
@@ -153,6 +163,7 @@ export async function findKomposisiByResepId(resepId, db = pool) {
        sb.nama_satuan,
        sb.simbol AS simbol_satuan,
        sb.faktor_konversi,
+       sb.konversi_tervalidasi,
        dr.jumlah,
        dr.dibuat_pada,
        dr.diperbarui_pada
@@ -389,6 +400,7 @@ export async function findKomposisiDetailById(resepId, detailId, db = pool) {
        sb.nama_satuan,
        sb.simbol AS simbol_satuan,
        sb.faktor_konversi,
+       sb.konversi_tervalidasi,
        dr.jumlah,
        dr.dibuat_pada,
        dr.diperbarui_pada

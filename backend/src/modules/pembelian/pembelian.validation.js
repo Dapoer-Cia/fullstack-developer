@@ -92,6 +92,11 @@ const draftItemInputSchema = z
       allowZero: true,
       max: MAX_MONETARY,
     }),
+    isi_per_kemasan: createDecimalSchema("isi_per_kemasan", {
+      allowZero: false,
+      max: MAX_QUANTITY,
+    }).optional(),
+    satuan_isi: z.string().trim().min(1).max(50).optional(),
   })
   .refine((item) => Boolean(item.bahan_baku_id || item.nama_bahan), {
     message: "Setiap item wajib memiliki nama_bahan atau bahan_baku_id",
@@ -203,6 +208,82 @@ export function validateUpdateDraftBody(body) {
   const parsed = updateDraftBodySchema.safeParse(body);
   if (!parsed.success) {
     throwValidationError("Input perubahan draft pembelian tidak valid", parsed.error);
+  }
+  return parsed.data;
+}
+
+const idempotencyKeySchema = z
+  .string()
+  .trim()
+  .min(1, "Idempotency-Key tidak boleh kosong")
+  .max(128, "Idempotency-Key maksimal 128 karakter");
+
+const resolveItemBodySchema = z.discriminatedUnion("action", [
+  z.object({
+    item_id: z.uuid("item_id wajib berupa UUID yang valid"),
+    action: z.literal("create_master"),
+    nama_bahan: z.string().trim().min(1).max(150),
+    satuan_dasar: z.string().trim().min(1).max(50),
+    simbol_satuan_dasar: z.string().trim().min(1).max(20).optional(),
+    harga_referensi: createDecimalSchema("harga_referensi", {
+      allowZero: true,
+      max: MAX_MONETARY,
+    }).optional(),
+    satuan_input: z.string().trim().min(1).max(50).optional(),
+    simbol_satuan_input: z.string().trim().min(1).max(20).optional(),
+    faktor_konversi: createDecimalSchema("faktor_konversi", {
+      allowZero: false,
+      max: MAX_QUANTITY,
+    }).optional(),
+    save_as_alias: z.boolean().optional().default(false),
+  }),
+  z.object({
+    item_id: z.uuid("item_id wajib berupa UUID yang valid"),
+    action: z.literal("link_master"),
+    bahan_baku_id: z.uuid("bahan_baku_id wajib berupa UUID yang valid"),
+    satuan_id: z.uuid("satuan_id harus berupa UUID yang valid").optional(),
+    satuan: z.string().trim().min(1).max(50).optional(),
+    save_as_alias: z.boolean().optional().default(false),
+  }),
+  z.object({
+    item_id: z.uuid("item_id wajib berupa UUID yang valid"),
+    action: z.literal("register_unit"),
+    bahan_baku_id: z.uuid("bahan_baku_id wajib berupa UUID yang valid"),
+    nama_satuan: z.string().trim().min(1).max(50),
+    simbol: z.string().trim().min(1).max(20),
+    faktor_konversi: createDecimalSchema("faktor_konversi", {
+      allowZero: false,
+      max: MAX_QUANTITY,
+    }),
+    konversi_tervalidasi: z.boolean().optional().default(true),
+  }),
+]);
+
+export function validateIdempotencyKeyHeader(rawHeader) {
+  if (rawHeader === undefined || rawHeader === null || rawHeader === "") {
+    return null;
+  }
+  const parsed = idempotencyKeySchema.safeParse(String(rawHeader));
+  if (!parsed.success) {
+    throwValidationError("Header Idempotency-Key tidak valid", parsed.error);
+  }
+  return parsed.data;
+}
+
+export function validateResolveItemBody(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    const error = new Error("Invalid request body");
+    error.statusCode = 400;
+    error.publicMessage = "Request body harus berupa objek JSON";
+    throw error;
+  }
+
+  const parsed = resolveItemBodySchema.safeParse(body);
+  if (!parsed.success) {
+    throwValidationError(
+      "Input penyelesaian item draft pembelian tidak valid",
+      parsed.error
+    );
   }
   return parsed.data;
 }

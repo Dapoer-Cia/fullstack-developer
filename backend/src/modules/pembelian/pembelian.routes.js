@@ -1,26 +1,57 @@
-import { Router } from "express";
-import { authenticateAdmin } from "../../middlewares/authMiddleware.js";
+import express, { Router } from "express";
+import {
+  authenticateAdmin,
+  authenticateAdminOrTelegramDraft,
+} from "../../middlewares/authMiddleware.js";
 import {
   handleCancelDraft,
   handleConfirmDraft,
   handleCreateDraft,
+  handleCreateVoiceDraft,
   handleGetDraft,
+  handleGetDraftMasterOptions,
   handleGetPurchase,
   handleListPurchases,
+  handleResolveDraftItem,
   handleUpdateDraft,
 } from "./pembelian.controller.js";
 
 const router = Router();
 
-router.use(authenticateAdmin);
+const rawVoiceBodyParser = express.raw({
+  type: () => true,
+  limit: "15mb",
+});
 
-router.post("/draft", handleCreateDraft);
-router.get("/draft/:id", handleGetDraft);
-router.patch("/draft/:id", handleUpdateDraft);
-router.delete("/draft/:id", handleCancelDraft);
-router.post("/draft/:id/confirm", handleConfirmDraft);
+// Static draft routes must stay above /draft/:id
+router.post(
+  "/draft/voice",
+  authenticateAdminOrTelegramDraft,
+  rawVoiceBodyParser,
+  handleCreateVoiceDraft
+);
+router.get(
+  "/draft/master-options",
+  authenticateAdminOrTelegramDraft,
+  handleGetDraftMasterOptions
+);
+router.post("/draft", authenticateAdminOrTelegramDraft, handleCreateDraft);
+router.post(
+  "/draft/:id/resolve-item",
+  authenticateAdminOrTelegramDraft,
+  handleResolveDraftItem
+);
+router.post(
+  "/draft/:id/confirm",
+  authenticateAdminOrTelegramDraft,
+  handleConfirmDraft
+);
+router.get("/draft/:id", authenticateAdminOrTelegramDraft, handleGetDraft);
+router.patch("/draft/:id", authenticateAdminOrTelegramDraft, handleUpdateDraft);
+router.delete("/draft/:id", authenticateAdminOrTelegramDraft, handleCancelDraft);
 
-router.get("/", handleListPurchases);
-router.get("/:id", handleGetPurchase);
+// Confirmed purchase endpoints remain strictly admin-only
+router.get("/", authenticateAdmin, handleListPurchases);
+router.get("/:id", authenticateAdmin, handleGetPurchase);
 
 export default router;

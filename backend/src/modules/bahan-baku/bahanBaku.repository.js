@@ -105,10 +105,18 @@ export async function findBahanBakuById(id, db = pool) {
   if (result.rowCount === 0) return null;
 
   const unitsResult = await db.query(
-    `SELECT id, bahan_baku_id, nama_satuan, simbol, faktor_konversi, adalah_default, dibuat_pada, diperbarui_pada
+    `SELECT id, bahan_baku_id, nama_satuan, simbol, faktor_konversi, adalah_default, konversi_tervalidasi, dibuat_pada, diperbarui_pada
      FROM satuan_bahan
      WHERE bahan_baku_id = $1
      ORDER BY adalah_default DESC, faktor_konversi ASC, nama_satuan ASC;`,
+    [id]
+  );
+
+  const aliasResult = await db.query(
+    `SELECT id, bahan_baku_id, nama_alias, nama_alias_normal, dibuat_pada, diperbarui_pada
+     FROM alias_bahan_baku
+     WHERE bahan_baku_id = $1
+     ORDER BY nama_alias ASC;`,
     [id]
   );
 
@@ -120,6 +128,10 @@ export async function findBahanBakuById(id, db = pool) {
     simbol: u.simbol,
     faktor_konversi: Number(u.faktor_konversi),
     adalah_default: u.adalah_default,
+    konversi_tervalidasi:
+      u.konversi_tervalidasi !== undefined
+        ? Boolean(u.konversi_tervalidasi)
+        : true,
     dibuat_pada:
       u.dibuat_pada instanceof Date ? u.dibuat_pada.toISOString() : u.dibuat_pada,
     diperbarui_pada:
@@ -127,8 +139,84 @@ export async function findBahanBakuById(id, db = pool) {
         ? u.diperbarui_pada.toISOString()
         : u.diperbarui_pada,
   }));
+  bahan.alias = aliasResult.rows.map(mapAliasRow);
 
   return bahan;
+}
+
+function mapAliasRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    bahan_baku_id: row.bahan_baku_id,
+    nama_alias: row.nama_alias,
+    nama_alias_normal: row.nama_alias_normal,
+    dibuat_pada:
+      row.dibuat_pada instanceof Date
+        ? row.dibuat_pada.toISOString()
+        : row.dibuat_pada,
+    diperbarui_pada:
+      row.diperbarui_pada instanceof Date
+        ? row.diperbarui_pada.toISOString()
+        : row.diperbarui_pada,
+  };
+}
+
+export async function findAliasesByBahanId(bahanBakuId, db = pool) {
+  const result = await db.query(
+    `SELECT id, bahan_baku_id, nama_alias, nama_alias_normal, dibuat_pada, diperbarui_pada
+     FROM alias_bahan_baku
+     WHERE bahan_baku_id = $1
+     ORDER BY nama_alias ASC;`,
+    [bahanBakuId]
+  );
+  return result.rows.map(mapAliasRow);
+}
+
+export async function findAliasByNormalName(namaAliasNormal, db = pool) {
+  const result = await db.query(
+    `SELECT a.id, a.bahan_baku_id, a.nama_alias, a.nama_alias_normal, bb.nama_bahan
+     FROM alias_bahan_baku a
+     JOIN bahan_baku bb ON bb.id = a.bahan_baku_id
+     WHERE a.nama_alias_normal = $1
+     LIMIT 1;`,
+    [namaAliasNormal]
+  );
+  return result.rows[0] || null;
+}
+
+export async function findAliasByIdAndBahanId(aliasId, bahanBakuId, db = pool) {
+  const result = await db.query(
+    `SELECT id, bahan_baku_id, nama_alias, nama_alias_normal, dibuat_pada, diperbarui_pada
+     FROM alias_bahan_baku
+     WHERE id = $1 AND bahan_baku_id = $2
+     LIMIT 1;`,
+    [aliasId, bahanBakuId]
+  );
+  return mapAliasRow(result.rows[0]);
+}
+
+export async function insertAliasBahanBaku(
+  { bahan_baku_id, nama_alias, nama_alias_normal },
+  db = pool
+) {
+  const result = await db.query(
+    `INSERT INTO alias_bahan_baku (bahan_baku_id, nama_alias, nama_alias_normal)
+     VALUES ($1, $2, $3)
+     RETURNING id, bahan_baku_id, nama_alias, nama_alias_normal, dibuat_pada, diperbarui_pada;`,
+    [bahan_baku_id, nama_alias, nama_alias_normal]
+  );
+  return mapAliasRow(result.rows[0]);
+}
+
+export async function deleteAliasBahanBaku(aliasId, bahanBakuId, db = pool) {
+  const result = await db.query(
+    `DELETE FROM alias_bahan_baku
+     WHERE id = $1 AND bahan_baku_id = $2
+     RETURNING id, bahan_baku_id, nama_alias, nama_alias_normal, dibuat_pada, diperbarui_pada;`,
+    [aliasId, bahanBakuId]
+  );
+  return mapAliasRow(result.rows[0]);
 }
 
 export async function findBahanBakuByNormalizedName(

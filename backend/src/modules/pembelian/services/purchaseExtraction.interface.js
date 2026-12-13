@@ -6,7 +6,12 @@ const aiOutputItemSchema = z.object({
   nama_bahan: z.string().trim().min(1).max(200),
   jumlah: z.coerce.number().positive(),
   satuan: z.string().trim().min(1).max(50),
-  harga_satuan: z.coerce.number().min(0),
+  harga_satuan: z.preprocess(
+    (val) => (val === null || val === undefined || val === "" ? 0 : val),
+    z.coerce.number().min(0)
+  ),
+  isi_per_kemasan: z.coerce.number().positive().optional(),
+  satuan_isi: z.string().trim().min(1).max(50).optional(),
 });
 
 const aiOutputSchema = z.object({
@@ -17,7 +22,10 @@ let registeredAiExtractor = null;
 let registeredSpeechToTextProvider = null;
 
 export function registerAiExtractionProvider(provider) {
-  if (provider !== null && typeof provider?.extractPurchaseItems !== "function") {
+  if (
+    provider !== null &&
+    typeof provider?.extractPurchaseItems !== "function"
+  ) {
     throw new TypeError(
       "AI extraction provider must expose an extractPurchaseItems(text, context) function"
     );
@@ -26,9 +34,13 @@ export function registerAiExtractionProvider(provider) {
 }
 
 export function registerSpeechToTextProvider(provider) {
-  if (provider !== null && typeof provider?.transcribeAudio !== "function") {
+  if (
+    provider !== null &&
+    typeof provider?.transcribeAudio !== "function" &&
+    typeof provider?.transcribeAudioBuffer !== "function"
+  ) {
     throw new TypeError(
-      "Speech-to-text provider must expose a transcribeAudio(audioRef, context) function"
+      "Speech-to-text provider must expose transcribeAudio or transcribeAudioBuffer"
     );
   }
   registeredSpeechToTextProvider = provider;
@@ -43,9 +55,12 @@ export function isSpeechToTextConfigured() {
 }
 
 export async function transcribePurchaseAudio(referensiAudio, context = {}) {
-  if (!registeredSpeechToTextProvider) {
+  if (
+    !registeredSpeechToTextProvider ||
+    typeof registeredSpeechToTextProvider.transcribeAudio !== "function"
+  ) {
     const error = new Error("Speech-to-text provider is not configured");
-    error.statusCode = 501;
+    error.statusCode = 503;
     error.publicMessage =
       "Layanan speech-to-text belum terhubung. Kirimkan teks transkrip atau hubungkan provider speech-to-text.";
     throw error;
@@ -57,9 +72,45 @@ export async function transcribePurchaseAudio(referensiAudio, context = {}) {
   );
 
   if (typeof transcript !== "string" || !transcript.trim()) {
-    const error = new Error("Invalid transcript returned by speech-to-text provider");
-    error.statusCode = 502;
-    error.publicMessage = "Hasil transkripsi suara tidak valid";
+    const error = new Error(
+      "Invalid transcript returned by speech-to-text provider"
+    );
+    error.statusCode = 422;
+    error.publicMessage =
+      "Hasil transkripsi suara kosong atau tidak dapat diproses";
+    throw error;
+  }
+
+  return transcript.trim();
+}
+
+export async function transcribePurchaseAudioBuffer(
+  audioBuffer,
+  options = {}
+) {
+  if (
+    !registeredSpeechToTextProvider ||
+    typeof registeredSpeechToTextProvider.transcribeAudioBuffer !== "function"
+  ) {
+    const error = new Error("Speech-to-text buffer provider is not configured");
+    error.statusCode = 503;
+    error.publicMessage =
+      "Layanan speech-to-text untuk upload audio belum terhubung.";
+    throw error;
+  }
+
+  const transcript = await registeredSpeechToTextProvider.transcribeAudioBuffer(
+    audioBuffer,
+    options
+  );
+
+  if (typeof transcript !== "string" || !transcript.trim()) {
+    const error = new Error(
+      "Invalid transcript returned by speech-to-text provider"
+    );
+    error.statusCode = 422;
+    error.publicMessage =
+      "Hasil transkripsi suara kosong atau tidak dapat diproses";
     throw error;
   }
 
@@ -69,9 +120,9 @@ export async function transcribePurchaseAudio(referensiAudio, context = {}) {
 export async function extractPurchaseItemsViaAi(inputText, context = {}) {
   if (!registeredAiExtractor) {
     const error = new Error("AI extraction provider is not configured");
-    error.statusCode = 501;
+    error.statusCode = 503;
     error.publicMessage =
-      "Provider ekstraksi AI belum terhubung. Sertakan array items terstruktur atau daftarkan provider AI pada purchaseExtraction.interface.js.";
+      "Provider ekstraksi AI belum terhubung. Sertakan array items terstruktur atau konfigurasi AI_SERVICE_URL.";
     throw error;
   }
 
@@ -83,7 +134,7 @@ export async function extractPurchaseItemsViaAi(inputText, context = {}) {
   const validated = aiOutputSchema.safeParse(rawResult);
   if (!validated.success) {
     const error = new Error("AI extraction output failed schema validation");
-    error.statusCode = 502;
+    error.statusCode = 422;
     error.publicMessage =
       "Hasil ekstraksi AI tidak memenuhi kontrak struktur data yang valid";
     error.details = validated.error.issues.map((issue) => ({

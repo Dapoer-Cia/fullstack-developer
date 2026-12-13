@@ -481,6 +481,23 @@ export async function completeBatchProduksi(id, payload) {
       ledgerStatsByBahanId: ledgerStatsMap,
     });
 
+    const invalidConversions = calculation.items.filter(
+      (item) => item.status_stok === "konversi_tidak_valid"
+    );
+
+    if (invalidConversions.length > 0) {
+      throw createHttpError(
+        422,
+        "Terdapat satuan resep dengan konversi yang belum tervalidasi sehingga pemotongan stok tidak dapat dilakukan",
+        invalidConversions.map((item) => ({
+          bahan_baku_id: item.bahan_baku_id,
+          nama_bahan: item.nama_bahan,
+          satuan_resep: item.nama_satuan_resep,
+          satuan_dasar: item.satuan_dasar,
+        }))
+      );
+    }
+
     const shortages = calculation.items.filter(
       (item) => item.status_stok === "kurang"
     );
@@ -514,8 +531,8 @@ export async function completeBatchProduksi(id, payload) {
           batch_produksi_id: existing.id,
           jenis_mutasi: "keluar_produksi",
           jumlah: item.kebutuhan_jumlah_dasar,
-          biaya_satuan: item.biaya_satuan_dasar,
-          total_biaya: item.total_biaya_bahan,
+          biaya_satuan: item.biaya_satuan_dasar ?? 0,
+          total_biaya: item.total_biaya_bahan ?? 0,
           keterangan: `Pemakaian bahan produksi batch ${existing.kode_batch} (${jumlahAktual} ${produk?.satuan_produk ?? "pouch"})`,
         },
         client

@@ -1,4 +1,5 @@
 import pool from "../../config/database.js";
+import env from "../../config/env.js";
 import { getLedgerStatsForBahanIds } from "../persediaan/persediaan.repository.js";
 import { calculateMaterialRequirements } from "../produksi/services/materialRequirementCalculator.js";
 import {
@@ -95,6 +96,10 @@ async function resolveAndCalculateEstimation(
     jumlahTargetProduksi: jumlahTargetPouch,
     komposisiItems: resep.komposisi,
     ledgerStatsByBahanId: ledgerStatsMap,
+    fixedCosts: {
+      tenaga_kerja: env.PRODUCTION_FIXED_LABOR_COST,
+      transportasi: env.PRODUCTION_FIXED_TRANSPORT_COST,
+    },
   });
 
   const hasilPrediksi = {

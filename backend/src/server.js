@@ -1,7 +1,6 @@
 import app from "./app.js";
 import pool from "./config/database.js";
 import env from "./config/env.js";
-import "./modules/pembelian/services/aiProvider.js";
 
 let server;
 let isShuttingDown = false;
@@ -14,6 +13,7 @@ async function shutdown(signal) {
 
   try {
     if (server) {
+      server.closeIdleConnections?.();
       await new Promise((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));
       });
@@ -32,12 +32,15 @@ async function startServer() {
     console.log("PostgreSQL connected successfully\n");
 
     server = await new Promise((resolve, reject) => {
-      const httpServer = app.listen(env.PORT, () => resolve(httpServer));
+      const httpServer = app.listen(env.PORT, env.HOST, () =>
+        resolve(httpServer)
+      );
       httpServer.once("error", reject);
     });
 
     console.log("Dapoer Cia Backend");
     console.log(`Environment: ${env.NODE_ENV}`);
+    console.log(`Bind: ${env.HOST}:${env.PORT}`);
     console.log(`Server: http://localhost:${env.PORT}`);
     console.log(`API: http://localhost:${env.PORT}/api/v1`);
 

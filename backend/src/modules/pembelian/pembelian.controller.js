@@ -2,38 +2,148 @@ import {
   cancelPurchaseDraft,
   confirmPurchaseDraft,
   createPurchaseDraft,
+  createVoicePurchaseDraft,
   getPurchaseDetail,
   getPurchaseDraft,
+  getPurchaseDraftMasterOptions,
   listConfirmedPurchases,
+  resolvePurchaseDraftItem,
   resolveVerifiedInputSource,
   updatePurchaseDraft,
 } from "./pembelian.service.js";
 import {
   validateCreateDraftBody,
+  validateIdempotencyKeyHeader,
   validateListPurchasesQuery,
+  validateResolveItemBody,
   validateUpdateDraftBody,
   validateUuidParam,
 } from "./pembelian.validation.js";
 
+const ALLOWED_AUDIO_MIME_PREFIXES = [
+  "audio/",
+  "video/ogg",
+  "video/webm",
+  "application/ogg",
+  "application/octet-stream",
+];
+
+function isSupportedAudioContentType(contentTypeHeader) {
+  const clean = String(contentTypeHeader || "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (!clean) return false;
+  return ALLOWED_AUDIO_MIME_PREFIXES.some((prefix) =>
+    prefix.endsWith("/") ? clean.startsWith(prefix) : clean === prefix
+  );
+}
+
 export async function handleCreateDraft(req, res, next) {
   try {
     const payload = validateCreateDraftBody(req.body);
+    const idempotencyKey = validateIdempotencyKeyHeader(
+      req.headers["idempotency-key"]
+    );
     const telegramSecretHeader = req.headers["x-telegram-bot-api-secret-token"];
     const verifiedSource = resolveVerifiedInputSource(
       payload.sumber_input,
-      telegramSecretHeader
+      telegramSecretHeader,
+      Boolean(req.isTelegramService)
     );
 
-    const draft = await createPurchaseDraft({
+    const { draft, replayed } = await createPurchaseDraft({
       adminId: req.admin.id,
       verifiedSource,
       payload,
+      idempotencyKey,
     });
 
-    return res.status(201).json({
+    return res.status(replayed ? 200 : 201).json({
       success: true,
-      message: "Draft pembelian berhasil dibuat",
-      data: { draft },
+      message: replayed
+        ? "Draft pembelian existing dikembalikan (idempotent)"
+        : "Draft pembelian berhasil dibuat",
+      data: { draft, idempotent_replayed: replayed },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function handleCreateVoiceDraft(req, res, next) {
+  try {
+    const contentType = req.headers["content-type"] || "";
+    if (!isSupportedAudioContentType(contentType)) {
+      return res.status(415).json({
+        success: false,
+        message:
+          "Format media tidak didukung. Gunakan Content-Type audio/* (ogg, wav, mp3, m4a, webm).",
+      });
+    }
+
+    const audioBuffer = req.body;
+    if (!Buffer.isBuffer(audioBuffer) || audioBuffer.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Body audio biner wajib disertakan dan tidak boleh kosong",
+      });
+    }
+
+    const idempotencyKey = validateIdempotencyKeyHeader(
+      req.headers["idempotency-key"]
+    );
+    const telegramSecretHeader = req.headers["x-telegram-bot-api-secret-token"];
+    const verifiedSource = resolveVerifiedInputSource(
+      req.query?.sumber_input,
+      telegramSecretHeader,
+      Boolean(req.isTelegramService)
+    );
+
+    const rawFilename = String(
+      req.headers["x-audio-filename"] || "voice-note.ogg"
+    );
+    let filename = "voice-note.ogg";
+    try {
+      filename = decodeURIComponent(rawFilename);
+    } catch {
+      filename = rawFilename;
+    }
+
+    const { draft, replayed } = await createVoicePurchaseDraft({
+      adminId: req.admin.id,
+      verifiedSource,
+      audioBuffer,
+      filename,
+      mimeType: contentType.split(";")[0].trim(),
+      idempotencyKey,
+      metadata: {
+        tanggal_pembelian: req.query?.tanggal_pembelian,
+        nama_pemasok: req.query?.nama_pemasok,
+        metode_pembayaran: req.query?.metode_pembayaran,
+        catatan: req.query?.catatan,
+      },
+    });
+
+    return res.status(replayed ? 200 : 201).json({
+      success: true,
+      message: replayed
+        ? "Draft pembelian suara existing dikembalikan (idempotent)"
+        : "Draft pembelian dari rekaman suara berhasil dibuat",
+      data: { draft, idempotent_replayed: replayed },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function handleGetDraftMasterOptions(_req, res, next) {
+  try {
+    const result = await getPurchaseDraftMasterOptions();
+    return res.status(200).json({
+      success: true,
+      message: "Opsi master bahan baku untuk draft pembelian berhasil diambil",
+      data: result,
     });
   } catch (error) {
     return next(error);
@@ -79,6 +189,27 @@ export async function handleUpdateDraft(req, res, next) {
   }
 }
 
+export async function handleResolveDraftItem(req, res, next) {
+  try {
+    const draftId = validateUuidParam(req.params.id, "ID draft pembelian");
+    const payload = validateResolveItemBody(req.body);
+
+    const draft = await resolvePurchaseDraftItem({
+      draftId,
+      adminId: req.admin.id,
+      payload,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Item draft pembelian berhasil diselesaikan",
+      data: { draft },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 export async function handleCancelDraft(req, res, next) {
   try {
     const draftId = validateUuidParam(req.params.id, "ID draft pembelian");
@@ -107,7 +238,8 @@ export async function handleConfirmDraft(req, res, next) {
 
     return res.status(201).json({
       success: true,
-      message: "Pembelian berhasil dikonfirmasi dan stok persediaan telah diperbarui",
+      message:
+        "Pembelian berhasil dikonfirmasi dan stok persediaan telah diperbarui",
       data: result,
     });
   } catch (error) {
