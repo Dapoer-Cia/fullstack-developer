@@ -1,13 +1,18 @@
 import {
   createBahanBaku,
+  createBahanBakuAlias,
   getBahanBakuDetail,
   listBahanBaku,
+  listBahanBakuAliases,
+  removeBahanBakuAlias,
   removeOrDeactivateBahanBaku,
   setBahanBakuActiveStatus,
   updateBahanBaku,
 } from "./bahanBaku.service.js";
 import {
+  validateAliasId,
   validateBahanBakuId,
+  validateCreateAliasBody,
   validateCreateBahanBaku,
   validateListBahanBakuQuery,
   validateUpdateBahanBaku,
@@ -119,6 +124,53 @@ export async function handleDeleteBahanBaku(req, res, next) {
       success: true,
       message,
       data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function handleListBahanBakuAliases(req, res, next) {
+  try {
+    const id = validateBahanBakuId(req.params.id);
+    const result = await listBahanBakuAliases(id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Daftar alias bahan baku berhasil diambil",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function handleCreateBahanBakuAlias(req, res, next) {
+  try {
+    const id = validateBahanBakuId(req.params.id);
+    const payload = validateCreateAliasBody(req.body);
+    const alias = await createBahanBakuAlias(id, payload);
+
+    return res.status(201).json({
+      success: true,
+      message: "Alias bahan baku berhasil ditambahkan",
+      data: { alias },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function handleDeleteBahanBakuAlias(req, res, next) {
+  try {
+    const id = validateBahanBakuId(req.params.id);
+    const aliasId = validateAliasId(req.params.aliasId);
+    const alias = await removeBahanBakuAlias(id, aliasId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Alias bahan baku berhasil dihapus",
+      data: { alias },
     });
   } catch (error) {
     return next(error);

@@ -23,6 +23,7 @@ export function mapDraftRow(row) {
   return {
     id: row.id,
     pengguna_admin_id: row.pengguna_admin_id,
+    idempotency_key: row.idempotency_key ?? null,
     sumber_input: row.sumber_input,
     metode_input: row.metode_input,
     input_asli: row.input_asli,
@@ -50,6 +51,7 @@ export async function insertDraftRecord(data, db = pool) {
   const result = await db.query(
     `INSERT INTO draft_pembelian (
        pengguna_admin_id,
+       idempotency_key,
        sumber_input,
        metode_input,
        input_asli,
@@ -66,18 +68,19 @@ export async function insertDraftRecord(data, db = pool) {
        kedaluwarsa_pada
      )
      VALUES (
-       $1, $2, $3, $4, $5, $6,
-       COALESCE($7::date, CURRENT_DATE),
-       $8, $9, $10,
-       $11::jsonb,
-       $12::numeric,
-       $13::jsonb,
+       $1, $2, $3, $4, $5, $6, $7,
+       COALESCE($8::date, CURRENT_DATE),
+       $9, $10, $11,
+       $12::jsonb,
+       $13::numeric,
+       $14::jsonb,
        'draft',
-       $14
+       $15
      )
      RETURNING *;`,
     [
       data.pengguna_admin_id,
+      data.idempotency_key ?? null,
       data.sumber_input,
       data.metode_input,
       data.input_asli,
@@ -95,6 +98,77 @@ export async function insertDraftRecord(data, db = pool) {
   );
 
   return mapDraftRow(result.rows[0]);
+}
+
+export async function findDraftByAdminAndIdempotencyKey(
+  adminId,
+  idempotencyKey,
+  db = pool
+) {
+  const result = await db.query(
+    `SELECT * FROM draft_pembelian
+     WHERE pengguna_admin_id = $1
+       AND idempotency_key = $2
+     LIMIT 1;`,
+    [adminId, idempotencyKey]
+  );
+  return result.rows[0] || null;
+}
+
+export async function listActiveMasterOptions(db = pool) {
+  const [bahanRes, satuanRes, aliasRes] = await Promise.all([
+    db.query(
+      `SELECT id, nama_bahan, satuan_dasar, harga_referensi
+       FROM bahan_baku
+       WHERE aktif IS TRUE
+       ORDER BY nama_bahan ASC;`
+    ),
+    db.query(
+      `SELECT sb.id, sb.bahan_baku_id, sb.nama_satuan, sb.simbol, sb.faktor_konversi, sb.adalah_default, sb.konversi_tervalidasi
+       FROM satuan_bahan sb
+       JOIN bahan_baku bb ON bb.id = sb.bahan_baku_id
+       WHERE bb.aktif IS TRUE
+       ORDER BY sb.adalah_default DESC, sb.faktor_konversi ASC, sb.nama_satuan ASC;`
+    ),
+    db.query(
+      `SELECT a.id, a.bahan_baku_id, a.nama_alias
+       FROM alias_bahan_baku a
+       JOIN bahan_baku bb ON bb.id = a.bahan_baku_id
+       WHERE bb.aktif IS TRUE
+       ORDER BY a.nama_alias ASC;`
+    ),
+  ]);
+
+  const unitsByBahan = new Map();
+  for (const u of satuanRes.rows) {
+    if (!unitsByBahan.has(u.bahan_baku_id)) unitsByBahan.set(u.bahan_baku_id, []);
+    unitsByBahan.get(u.bahan_baku_id).push({
+      id: u.id,
+      nama_satuan: u.nama_satuan,
+      simbol: u.simbol,
+      faktor_konversi: Number(u.faktor_konversi),
+      adalah_default: u.adalah_default,
+      konversi_tervalidasi: Boolean(u.konversi_tervalidasi),
+    });
+  }
+
+  const aliasByBahan = new Map();
+  for (const a of aliasRes.rows) {
+    if (!aliasByBahan.has(a.bahan_baku_id)) aliasByBahan.set(a.bahan_baku_id, []);
+    aliasByBahan.get(a.bahan_baku_id).push({
+      id: a.id,
+      nama_alias: a.nama_alias,
+    });
+  }
+
+  return bahanRes.rows.map((b) => ({
+    id: b.id,
+    nama_bahan: b.nama_bahan,
+    satuan_dasar: b.satuan_dasar,
+    harga_referensi: Number(b.harga_referensi),
+    satuan: unitsByBahan.get(b.id) || [],
+    alias: aliasByBahan.get(b.id) || [],
+  }));
 }
 
 export async function findDraftById(id, { forUpdate = false } = {}, db = pool) {

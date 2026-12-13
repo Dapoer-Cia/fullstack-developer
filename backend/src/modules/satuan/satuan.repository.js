@@ -12,6 +12,10 @@ function mapSatuanRow(row) {
     simbol: row.simbol,
     faktor_konversi: Number(row.faktor_konversi),
     adalah_default: row.adalah_default,
+    konversi_tervalidasi:
+      row.konversi_tervalidasi !== undefined
+        ? Boolean(row.konversi_tervalidasi)
+        : true,
     dibuat_pada:
       row.dibuat_pada instanceof Date
         ? row.dibuat_pada.toISOString()
@@ -65,6 +69,7 @@ export async function findAllSatuan({ bahan_baku_id, search, page, limit }) {
        sb.simbol,
        sb.faktor_konversi,
        sb.adalah_default,
+       sb.konversi_tervalidasi,
        sb.dibuat_pada,
        sb.diperbarui_pada
      FROM satuan_bahan sb
@@ -92,6 +97,7 @@ export async function findSatuanById(id, db = pool) {
        sb.simbol,
        sb.faktor_konversi,
        sb.adalah_default,
+       sb.konversi_tervalidasi,
        sb.dibuat_pada,
        sb.diperbarui_pada
      FROM satuan_bahan sb
@@ -145,6 +151,7 @@ export async function insertSatuan({
   simbol,
   faktor_konversi,
   adalah_default,
+  konversi_tervalidasi = true,
 }) {
   const client = await pool.connect();
 
@@ -161,10 +168,17 @@ export async function insertSatuan({
     }
 
     const inserted = await client.query(
-      `INSERT INTO satuan_bahan (bahan_baku_id, nama_satuan, simbol, faktor_konversi, adalah_default)
-       VALUES ($1, $2, $3, $4::numeric, $5)
+      `INSERT INTO satuan_bahan (bahan_baku_id, nama_satuan, simbol, faktor_konversi, adalah_default, konversi_tervalidasi)
+       VALUES ($1, $2, $3, $4::numeric, $5, $6)
        RETURNING id;`,
-      [bahan_baku_id, nama_satuan, simbol, faktor_konversi, adalah_default]
+      [
+        bahan_baku_id,
+        nama_satuan,
+        simbol,
+        faktor_konversi,
+        adalah_default,
+        konversi_tervalidasi,
+      ]
     );
 
     const created = await findSatuanById(inserted.rows[0].id, client);

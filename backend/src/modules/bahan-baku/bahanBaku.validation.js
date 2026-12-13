@@ -171,6 +171,56 @@ export function validateCreateBahanBaku(body) {
   return parsed.data;
 }
 
+const createAliasBodySchema = z.object({
+  nama_alias: z
+    .string({ error: "nama_alias wajib diisi" })
+    .trim()
+    .min(1, "nama_alias tidak boleh kosong")
+    .max(150, "nama_alias maksimal 150 karakter"),
+});
+
+export function normalizeAliasName(value) {
+  return String(value ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+export function validateAliasId(id) {
+  const parsed = uuidSchema.safeParse(id);
+  if (!parsed.success) {
+    throwValidationError("ID alias bahan baku tidak valid", parsed.error);
+  }
+  return parsed.data;
+}
+
+export function validateCreateAliasBody(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    const error = new Error("Invalid request body");
+    error.statusCode = 400;
+    error.publicMessage = "Request body harus berupa objek JSON";
+    throw error;
+  }
+
+  const parsed = createAliasBodySchema.safeParse(body);
+  if (!parsed.success) {
+    throwValidationError("Input alias bahan baku tidak valid", parsed.error);
+  }
+
+  const normalized = normalizeAliasName(parsed.data.nama_alias);
+  if (!normalized) {
+    const error = new Error("Empty alias");
+    error.statusCode = 400;
+    error.publicMessage = "nama_alias tidak boleh kosong";
+    throw error;
+  }
+
+  return {
+    nama_alias: parsed.data.nama_alias.replace(/\s+/g, " ").trim(),
+    nama_alias_normal: normalized,
+  };
+}
+
 export function validateUpdateBahanBaku(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     const error = new Error("Invalid request body");

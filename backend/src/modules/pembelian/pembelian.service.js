@@ -6,7 +6,10 @@ import {
   cancelPurchaseDraft,
   confirmPurchaseDraft,
   createPurchaseDraft,
+  createVoicePurchaseDraft,
   getPurchaseDraft,
+  getPurchaseDraftMasterOptions,
+  resolvePurchaseDraftItem,
   updatePurchaseDraft,
 } from "./services/purchaseDraft.service.js";
 import { verifyTelegramIntegrationHeader } from "./services/purchaseExtraction.interface.js";
@@ -18,7 +21,15 @@ function createHttpError(statusCode, publicMessage) {
   return error;
 }
 
-export function resolveVerifiedInputSource(requestedSource, telegramSecretHeader) {
+export function resolveVerifiedInputSource(
+  requestedSource,
+  telegramSecretHeader,
+  isTelegramService = false
+) {
+  if (isTelegramService) {
+    return "telegram";
+  }
+
   if (!requestedSource || requestedSource === "web") {
     return "web";
   }
@@ -39,8 +50,11 @@ export function resolveVerifiedInputSource(requestedSource, telegramSecretHeader
 
 export {
   createPurchaseDraft,
+  createVoicePurchaseDraft,
+  getPurchaseDraftMasterOptions,
   getPurchaseDraft,
   updatePurchaseDraft,
+  resolvePurchaseDraftItem,
   cancelPurchaseDraft,
   confirmPurchaseDraft,
 };

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import env from "../config/env.js";
 import {
   findAdminById,
@@ -48,6 +49,25 @@ function extractAuthToken(req) {
   }
 
   return { token: null, fromCookie: false };
+}
+
+export function verifyTelegramSecretToken(secretHeaderValue) {
+  if (!env.TELEGRAM_WEBHOOK_SECRET) {
+    return false;
+  }
+
+  if (typeof secretHeaderValue !== "string" || !secretHeaderValue) {
+    return false;
+  }
+
+  const expected = Buffer.from(env.TELEGRAM_WEBHOOK_SECRET, "utf8");
+  const actual = Buffer.from(secretHeaderValue, "utf8");
+
+  if (expected.length !== actual.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(expected, actual);
 }
 
 export async function authenticateAdmin(req, res, next) {
@@ -112,6 +132,8 @@ export async function authenticateAdmin(req, res, next) {
     }
 
     req.admin = toSafeAdmin(admin);
+    req.authMethod = fromCookie ? "jwt_cookie" : "jwt_bearer";
+    req.isTelegramService = false;
     return next();
   } catch (error) {
     const dbError = new Error("Failed to verify authenticated admin");
@@ -120,4 +142,68 @@ export async function authenticateAdmin(req, res, next) {
     dbError.cause = error;
     return next(dbError);
   }
+}
+
+export async function authenticateTelegramService(req, res, next) {
+  const secretHeader = req.headers["x-telegram-bot-api-secret-token"];
+
+  if (!verifyTelegramSecretToken(secretHeader)) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid Telegram service credentials",
+    });
+  }
+
+  if (!env.TELEGRAM_BOT_ADMIN_ID) {
+    return res.status(503).json({
+      success: false,
+      message: "Telegram service admin identity is not configured",
+    });
+  }
+
+  try {
+    const admin = await findAdminById(env.TELEGRAM_BOT_ADMIN_ID);
+
+    if (!admin) {
+      return res.status(401).json({
+        success: false,
+        message: "Configured Telegram admin account was not found",
+      });
+    }
+
+    if (!admin.aktif) {
+      return res.status(403).json({
+        success: false,
+        message: "Configured Telegram admin account is inactive",
+      });
+    }
+
+    req.admin = toSafeAdmin(admin);
+    req.authMethod = "telegram_service";
+    req.isTelegramService = true;
+    return next();
+  } catch (error) {
+    const dbError = new Error("Failed to verify Telegram service admin");
+    dbError.statusCode = 503;
+    dbError.publicMessage = "Authentication service is temporarily unavailable";
+    dbError.cause = error;
+    return next(dbError);
+  }
+}
+
+export async function authenticateAdminOrTelegramDraft(req, res, next) {
+  const { token } = extractAuthToken(req);
+  if (token) {
+    return authenticateAdmin(req, res, next);
+  }
+
+  const secretHeader = req.headers["x-telegram-bot-api-secret-token"];
+  if (typeof secretHeader === "string" && secretHeader.length > 0) {
+    return authenticateTelegramService(req, res, next);
+  }
+
+  return res.status(401).json({
+    success: false,
+    message: "Authentication required",
+  });
 }

@@ -87,7 +87,19 @@ export async function getLedgerStatsForBahanIds(bahanBakuIds, db = pool) {
            WHEN mp.jenis_mutasi IN ('masuk_pembelian', 'penyesuaian_masuk') THEN mp.total_biaya
            ELSE 0
          END
-       ), 0) AS total_nilai_masuk
+       ), 0) AS total_nilai_masuk,
+       COALESCE(SUM(
+         CASE
+           WHEN mp.jenis_mutasi = 'penyesuaian_keluar' AND mp.detail_pembelian_id IS NOT NULL THEN mp.jumlah
+           ELSE 0
+         END
+       ), 0) AS total_reversal_pembelian_qty,
+       COALESCE(SUM(
+         CASE
+           WHEN mp.jenis_mutasi = 'penyesuaian_keluar' AND mp.detail_pembelian_id IS NOT NULL THEN mp.total_biaya
+           ELSE 0
+         END
+       ), 0) AS total_reversal_pembelian_nilai
      FROM bahan_baku bb
      LEFT JOIN mutasi_persediaan mp ON mp.bahan_baku_id = bb.id
      WHERE bb.id = ANY($1::uuid[])
@@ -99,14 +111,25 @@ export async function getLedgerStatsForBahanIds(bahanBakuIds, db = pool) {
     const totalMasuk = Number(row.total_masuk);
     const totalKeluar = Number(row.total_keluar);
     const totalNilaiMasuk = Number(row.total_nilai_masuk);
+    const reversalQty = Number(row.total_reversal_pembelian_qty);
+    const reversalNilai = Number(row.total_reversal_pembelian_nilai);
+
     const saldoStok = Number((totalMasuk - totalKeluar).toFixed(4));
-    const rataBiayaMasuk =
-      totalMasuk > 0 ? Number((totalNilaiMasuk / totalMasuk).toFixed(4)) : 0;
+    const netInboundQty = Number((totalMasuk - reversalQty).toFixed(4));
+    const netInboundNilai = Number((totalNilaiMasuk - reversalNilai).toFixed(2));
+
+    const memilikiBiayaMasuk = netInboundQty > 0 && netInboundNilai > 0;
+    const rataBiayaMasuk = memilikiBiayaMasuk
+      ? Number((netInboundNilai / netInboundQty).toFixed(4))
+      : 0;
 
     statsMap.set(row.bahan_baku_id, {
       total_masuk: totalMasuk,
       total_keluar: totalKeluar,
       saldo_stok: saldoStok,
+      net_inbound_qty: netInboundQty,
+      net_inbound_nilai: netInboundNilai,
+      memiliki_biaya_masuk: memilikiBiayaMasuk,
       rata_biaya_masuk: rataBiayaMasuk,
     });
   }

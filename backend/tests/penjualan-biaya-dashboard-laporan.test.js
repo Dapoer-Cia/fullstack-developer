@@ -235,6 +235,7 @@ describe("Integrasi Penjualan, Biaya Operasional, Dashboard & Laporan", () => {
   after(async () => {
     await cleanupTestData();
     if (server) {
+      server.closeAllConnections?.();
       await new Promise((resolve) => server.close(resolve));
     }
     await pool.end();

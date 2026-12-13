@@ -80,6 +80,7 @@ const createBodySchema = z.object({
     .max(20, "simbol maksimal 20 karakter"),
   faktor_konversi: positiveConversionSchema,
   adalah_default: z.boolean().optional().default(false),
+  konversi_tervalidasi: z.boolean().optional(),
 });
 
 const updateBodySchema = z
@@ -98,6 +99,7 @@ const updateBodySchema = z
       .optional(),
     faktor_konversi: positiveConversionSchema.optional(),
     adalah_default: z.boolean().optional(),
+    konversi_tervalidasi: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Minimal satu field perubahan harus dikirimkan",
