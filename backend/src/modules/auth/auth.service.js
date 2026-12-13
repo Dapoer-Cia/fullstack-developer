@@ -59,12 +59,15 @@ export function toSafeAdmin(row) {
 }
 
 export function getClearCookieOptions() {
-  const isProduction = env.NODE_ENV === "production";
+  const isProduction =
+    env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
+  const sameSite = env.COOKIE_SAME_SITE || (isProduction ? "none" : "lax");
+  const secure = isProduction || sameSite === "none";
 
   return {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "strict" : "lax",
+    secure,
+    sameSite,
     path: "/",
   };
 }

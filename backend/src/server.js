@@ -1,3 +1,5 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import app from "./app.js";
 import pool from "./config/database.js";
 import env from "./config/env.js";
@@ -26,7 +28,7 @@ async function shutdown(signal) {
   }
 }
 
-async function startServer() {
+export async function startServer() {
   try {
     await pool.query("SELECT 1");
     console.log("PostgreSQL connected successfully\n");
@@ -46,6 +48,7 @@ async function startServer() {
 
     process.on("SIGINT", () => shutdown("SIGINT"));
     process.on("SIGTERM", () => shutdown("SIGTERM"));
+    return server;
   } catch (error) {
     const code = error.code ? ` (${error.code})` : "";
     console.error(`Backend startup failed: ${error.message}${code}`);
@@ -54,4 +57,13 @@ async function startServer() {
   }
 }
 
-startServer();
+const currentFilePath = fileURLToPath(import.meta.url);
+const isDirectExecution =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(currentFilePath);
+
+if (isDirectExecution && !process.env.VERCEL) {
+  startServer();
+}
+
+export default app;

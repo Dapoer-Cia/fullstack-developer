@@ -105,8 +105,6 @@ export default function PencatatanPage() {
 
   useEffect(() => {
     let active = true;
-    setEstimateLoading(true);
-    setEstimateError("");
 
     Promise.all([
       produkApi.list({ aktif: "true", limit: 50 }),

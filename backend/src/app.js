@@ -6,16 +6,57 @@ import "./modules/pembelian/services/aiProvider.js";
 import apiRoutes from "./routes/index.js";
 
 const app = express();
-const trustedFrontendOrigin = new URL(env.FRONTEND_URL).origin;
 
-if (env.NODE_ENV === "production") {
+function buildAllowedOrigins() {
+  const origins = new Set([new URL(env.FRONTEND_URL).origin]);
+  if (env.CORS_ALLOWED_ORIGINS) {
+    for (const rawEntry of env.CORS_ALLOWED_ORIGINS.split(",")) {
+      const trimmed = rawEntry.trim();
+      if (!trimmed) continue;
+      try {
+        origins.add(new URL(trimmed).origin);
+      } catch {
+        // Ignore malformed entries in optional CORS_ALLOWED_ORIGINS.
+      }
+    }
+  }
+  return origins;
+}
+
+const allowedOrigins = buildAllowedOrigins();
+const allowTrustedCrossSiteOrigin =
+  env.NODE_ENV === "production" ||
+  Boolean(process.env.VERCEL) ||
+  env.COOKIE_SAME_SITE === "none";
+const DB_UNAVAILABLE_CODES = new Set([
+  "ECONNREFUSED",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "ECONNRESET",
+  "08001",
+  "08006",
+  "57P01",
+  "57P02",
+  "57P03",
+  "53300",
+]);
+
+if (env.NODE_ENV === "production" || Boolean(process.env.VERCEL)) {
   app.set("trust proxy", 1);
 }
 
 app.use(helmet());
 app.use(
   cors({
-    origin: env.FRONTEND_URL,
+    origin(origin, callback) {
+      if (!origin) {
+        return callback(null, true);
+      }
+      if (allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   })
 );
@@ -32,17 +73,21 @@ app.use((req, res, next) => {
     req.get("x-telegram-bot-api-secret-token")
   );
 
-  // Reject cross-site browser requests explicitly.
+  // Separate Vercel frontend/backend projects are cross-site (*.vercel.app is on the Public Suffix List).
+  // In production/Vercel/SameSite=None mode, requests with an Origin strictly matching allowedOrigins are permitted.
+  // In local dev/test same-site mode, Sec-Fetch-Site: cross-site is explicitly rejected.
   if (secFetchSite === "cross-site") {
-    return res.status(403).json({
-      success: false,
-      message: "Cross-site request is not allowed",
-    });
+    if (!(allowTrustedCrossSiteOrigin && origin && allowedOrigins.has(origin))) {
+      return res.status(403).json({
+        success: false,
+        message: "Cross-site request is not allowed",
+      });
+    }
   }
 
-  // If an Origin header is sent (browser request), it must match the configured frontend origin.
+  // If an Origin header is sent (browser request), it must strictly match an allowed frontend origin.
   if (origin) {
-    if (origin !== trustedFrontendOrigin) {
+    if (!allowedOrigins.has(origin)) {
       return res.status(403).json({
         success: false,
         message: "Request origin is not allowed",
@@ -91,14 +136,22 @@ app.use((err, _req, res, _next) => {
     });
   }
 
-  const statusCode =
-    Number.isInteger(err.statusCode) && err.statusCode >= 400
-      ? err.statusCode
-      : 500;
-  const message = err.publicMessage || "Internal server error";
+  const diagnosticCode = err.cause?.code || err.code;
+  const isDbUnavailable =
+    !Number.isInteger(err.statusCode) &&
+    typeof diagnosticCode === "string" &&
+    DB_UNAVAILABLE_CODES.has(diagnosticCode);
+
+  const statusCode = isDbUnavailable
+    ? 503
+    : Number.isInteger(err.statusCode) && err.statusCode >= 400
+    ? err.statusCode
+    : 500;
+  const message = isDbUnavailable
+    ? "Database service is currently unavailable"
+    : err.publicMessage || "Internal server error";
 
   if (statusCode >= 500) {
-    const diagnosticCode = err.cause?.code || err.code;
     console.error(
       `[Error ${statusCode}] ${err.message}${
         diagnosticCode ? ` (${diagnosticCode})` : ""
