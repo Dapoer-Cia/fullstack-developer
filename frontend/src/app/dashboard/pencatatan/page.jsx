@@ -413,8 +413,30 @@ export default function PencatatanPage() {
   const hasilPrediksi = currentEstimasi?.hasil_prediksi || null;
   const ringkasanEstimasi = hasilPrediksi?.ringkasan || null;
   const kebutuhanBahan = hasilPrediksi?.kebutuhan_bahan || [];
-  const totalEstimasiCost = Number(ringkasanEstimasi?.total_biaya_bahan ?? 0);
-  const hppPerPouch = Number(ringkasanEstimasi?.biaya_bahan_per_pouch ?? 0);
+  const totalEstimasiCost =
+    ringkasanEstimasi && ringkasanEstimasi.total_biaya_bahan !== null && ringkasanEstimasi.total_biaya_bahan !== undefined
+      ? Number(ringkasanEstimasi.total_biaya_bahan)
+      : null;
+  const hppPerPouch =
+    ringkasanEstimasi && ringkasanEstimasi.biaya_bahan_per_pouch !== null && ringkasanEstimasi.biaya_bahan_per_pouch !== undefined
+      ? Number(ringkasanEstimasi.biaya_bahan_per_pouch)
+      : null;
+  const invalidConversionItems = kebutuhanBahan.filter(
+    (item) =>
+      item.status_stok === "konversi_tidak_valid" ||
+      item.konversi_tervalidasi === false
+  );
+  const missingCostItems = kebutuhanBahan.filter(
+    (item) =>
+      item.status_biaya === "biaya_tidak_tersedia" ||
+      item.status_biaya === "harga_tidak_tersedia"
+  );
+  const isEstimateComplete =
+    ringkasanEstimasi?.estimasi_biaya_lengkap !== undefined
+      ? Boolean(ringkasanEstimasi.estimasi_biaya_lengkap)
+      : invalidConversionItems.length === 0 && missingCostItems.length === 0;
+  const incompleteItemsCount =
+    invalidConversionItems.length + missingCostItems.length;
 
   const currentStep =
     activeDraft?.status === "confirmed" ? 3 : activeDraft ? 2 : 1;
@@ -542,16 +564,42 @@ export default function PencatatanPage() {
                   <strong>
                     {estimateLoading
                       ? "Memuat..."
+                      : totalEstimasiCost === null
+                      ? "Belum tersedia"
                       : formatRupiah(totalEstimasiCost)}
                   </strong>
-                  <small>Berdasarkan harga rata-rata / acuan bahan</small>
+                  <small
+                    style={
+                      !isEstimateComplete && currentEstimasi
+                        ? { color: "#995000" }
+                        : undefined
+                    }
+                  >
+                    {!isEstimateComplete && currentEstimasi
+                      ? `Parsial · belum mencakup ${incompleteItemsCount} bahan belum lengkap`
+                      : "Berdasarkan harga rata-rata / acuan bahan"}
+                  </small>
                 </article>
                 <article className="dc-record__summary-card">
                   <span>HPP bahan per pouch</span>
                   <strong>
-                    {estimateLoading ? "Memuat..." : formatRupiah(hppPerPouch)}
+                    {estimateLoading
+                      ? "Memuat..."
+                      : hppPerPouch === null
+                      ? "Belum tersedia"
+                      : formatRupiah(hppPerPouch)}
                   </strong>
-                  <small>Biaya bahan ÷ jumlah target pouch</small>
+                  <small
+                    style={
+                      !isEstimateComplete && currentEstimasi
+                        ? { color: "#995000" }
+                        : undefined
+                    }
+                  >
+                    {!isEstimateComplete && currentEstimasi
+                      ? "Parsial · lengkapi konversi/biaya satuan terlebih dahulu"
+                      : "Biaya bahan ÷ jumlah target pouch"}
+                  </small>
                 </article>
                 <article className="dc-record__summary-card dc-record__summary-card--green">
                   <span>Ketersediaan stok</span>
@@ -559,18 +607,45 @@ export default function PencatatanPage() {
                     {estimateLoading
                       ? "Memuat..."
                       : ringkasanEstimasi
-                      ? ringkasanEstimasi.semua_stok_cukup
+                      ? invalidConversionItems.length > 0
+                        ? "Perlu konversi"
+                        : ringkasanEstimasi.semua_stok_cukup
                         ? "Stok cukup"
                         : `${ringkasanEstimasi.jumlah_bahan_kurang} bahan kurang`
                       : "Belum dihitung"}
                   </strong>
                   <small>
                     {ringkasanEstimasi
-                      ? `${ringkasanEstimasi.total_jenis_bahan} jenis bahan dalam komposisi resep`
+                      ? invalidConversionItems.length > 0
+                        ? `${invalidConversionItems.length} bahan perlu konfigurasi konversi satuan`
+                        : `${ringkasanEstimasi.total_jenis_bahan} jenis bahan dalam komposisi resep`
                       : "Masukkan target pouch lalu klik Hitung estimasi"}
                   </small>
                 </article>
               </div>
+
+              {!estimateLoading &&
+                (invalidConversionItems.length > 0 ||
+                  missingCostItems.length > 0) && (
+                  <p
+                    className="dc-record__notice"
+                    role="alert"
+                    style={{ color: "#995000" }}
+                  >
+                    {invalidConversionItems.length > 0
+                      ? `Konversi satuan belum dikonfigurasi: ${invalidConversionItems
+                          .map(
+                            (it) =>
+                              `${it.nama_bahan} (${
+                                it.simbol_satuan_resep || it.nama_satuan_resep
+                              } → ${it.satuan_dasar})`
+                          )
+                          .join(", ")}. Atur faktor konversi yang valid agar biaya dan stok dapat dihitung akurat.`
+                      : `Biaya satuan dasar belum tersedia untuk: ${missingCostItems
+                          .map((it) => `${it.nama_bahan} (${it.satuan_dasar})`)
+                          .join(", ")}.`}
+                  </p>
+                )}
 
               <section className="dc-record__panel dc-record__ingredients">
                 <header className="dc-record__section-head">
@@ -621,31 +696,163 @@ export default function PencatatanPage() {
                         </tr>
                       )}
                       {!estimateLoading &&
-                        kebutuhanBahan.map((item) => (
-                          <tr key={item.bahan_baku_id}>
-                            <td>{item.nama_bahan}</td>
-                            <td>
-                              {Number(
-                                item.kebutuhan_jumlah_resep
-                              ).toLocaleString("id-ID")}{" "}
-                              {item.simbol_satuan_resep ||
-                                item.nama_satuan_resep}
-                            </td>
-                            <td>
-                              {formatRupiah(item.biaya_satuan_dasar)} /{" "}
-                              {item.satuan_dasar}
-                            </td>
-                            <td>
-                              {Number(item.stok_tersedia).toLocaleString(
-                                "id-ID"
-                              )}{" "}
-                              {item.satuan_dasar} ({item.status_stok})
-                            </td>
-                            <td className="is-number">
-                              {formatRupiah(item.total_biaya_bahan)}
-                            </td>
-                          </tr>
-                        ))}
+                        kebutuhanBahan.map((item) => {
+                          const isInvalidConv =
+                            item.status_stok === "konversi_tidak_valid" ||
+                            item.konversi_tervalidasi === false;
+                          const isMissingCost =
+                            !isInvalidConv &&
+                            (item.biaya_satuan_dasar === null ||
+                              item.biaya_satuan_dasar === undefined ||
+                              item.status_biaya === "biaya_tidak_tersedia" ||
+                              item.status_biaya === "harga_tidak_tersedia");
+                          const isShortage =
+                            !isInvalidConv &&
+                            (item.status_stok === "stok_tidak_cukup" ||
+                              item.status_stok === "kurang");
+                          const recipeUnit =
+                            item.simbol_satuan_resep || item.nama_satuan_resep;
+                          const showConvertedQty =
+                            !isInvalidConv &&
+                            item.kebutuhan_jumlah_dasar !== null &&
+                            item.kebutuhan_jumlah_dasar !== undefined &&
+                            String(recipeUnit || "").toLowerCase() !==
+                              String(item.satuan_dasar || "").toLowerCase();
+
+                          return (
+                            <tr
+                              key={item.bahan_baku_id}
+                              style={
+                                isInvalidConv
+                                  ? { background: "#fff5e4" }
+                                  : undefined
+                              }
+                            >
+                              <td>{item.nama_bahan}</td>
+                              <td>
+                                {Number(
+                                  item.kebutuhan_jumlah_resep
+                                ).toLocaleString("id-ID")}{" "}
+                                {recipeUnit}
+                                {isInvalidConv && (
+                                  <small
+                                    style={{
+                                      display: "block",
+                                      color: "#995000",
+                                    }}
+                                  >
+                                    Konversi ke {item.satuan_dasar} belum
+                                    dikonfigurasi
+                                  </small>
+                                )}
+                                {showConvertedQty && (
+                                  <small
+                                    style={{
+                                      display: "block",
+                                      color: "#667084",
+                                    }}
+                                  >
+                                    ={" "}
+                                    {Number(
+                                      item.kebutuhan_jumlah_dasar
+                                    ).toLocaleString("id-ID")}{" "}
+                                    {item.satuan_dasar}
+                                  </small>
+                                )}
+                              </td>
+                              <td>
+                                {isInvalidConv ? (
+                                  <span
+                                    style={{
+                                      color: "#995000",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Konversi satuan belum dikonfigurasi
+                                  </span>
+                                ) : isMissingCost ? (
+                                  <span
+                                    style={{
+                                      color: "#995000",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Biaya tidak tersedia
+                                  </span>
+                                ) : (
+                                  <>
+                                    {formatRupiah(item.biaya_satuan_dasar)} /{" "}
+                                    {item.satuan_dasar}
+                                  </>
+                                )}
+                              </td>
+                              <td>
+                                {Number(item.stok_tersedia).toLocaleString(
+                                  "id-ID"
+                                )}{" "}
+                                {item.satuan_dasar}
+                                {isInvalidConv ? (
+                                  <small
+                                    style={{
+                                      display: "block",
+                                      color: "#995000",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Konversi tidak valid
+                                  </small>
+                                ) : isShortage ? (
+                                  <small
+                                    style={{
+                                      display: "block",
+                                      color: "#c94135",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Stok tidak cukup (kurang{" "}
+                                    {Number(
+                                      item.kekurangan_stok ?? 0
+                                    ).toLocaleString("id-ID")}{" "}
+                                    {item.satuan_dasar})
+                                  </small>
+                                ) : (
+                                  <small
+                                    style={{
+                                      display: "block",
+                                      color: "#008464",
+                                    }}
+                                  >
+                                    Cukup
+                                  </small>
+                                )}
+                              </td>
+                              <td className="is-number">
+                                {isInvalidConv ? (
+                                  <span
+                                    style={{
+                                      color: "#995000",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Belum dapat dihitung
+                                  </span>
+                                ) : isMissingCost ||
+                                  item.total_biaya_bahan === null ? (
+                                  <span
+                                    style={{
+                                      color: "#995000",
+                                      fontWeight: 600,
+                                    }}
+                                  >
+                                    Biaya tidak tersedia
+                                  </span>
+                                ) : (
+                                  formatRupiah(item.total_biaya_bahan)
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                     </tbody>
                     <tfoot>
                       <tr>
@@ -656,9 +863,14 @@ export default function PencatatanPage() {
                                 currentEstimasi.satuan_produk || "pouch"
                               })`
                             : ""}
+                          {!isEstimateComplete && currentEstimasi
+                            ? " · Parsial (belum termasuk bahan yang konversi/biayanya belum valid)"
+                            : ""}
                         </td>
                         <td className="is-number">
-                          {formatRupiah(totalEstimasiCost)}
+                          {totalEstimasiCost === null
+                            ? "Belum dapat dihitung"
+                            : formatRupiah(totalEstimasiCost)}
                         </td>
                       </tr>
                     </tfoot>

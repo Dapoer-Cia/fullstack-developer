@@ -499,7 +499,8 @@ export async function completeBatchProduksi(id, payload) {
     }
 
     const shortages = calculation.items.filter(
-      (item) => item.status_stok === "kurang"
+      (item) =>
+        item.status_stok === "stok_tidak_cukup" || item.status_stok === "kurang"
     );
 
     if (shortages.length > 0) {
