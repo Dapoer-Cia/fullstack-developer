@@ -86,6 +86,9 @@ export default function PencatatanPage() {
   const [estimateLoading, setEstimateLoading] = useState(true);
   const [estimateSubmitting, setEstimateSubmitting] = useState(false);
   const [estimateError, setEstimateError] = useState("");
+  const [conversionDrafts, setConversionDrafts] = useState({});
+  const [savingSatuanId, setSavingSatuanId] = useState("");
+  const [conversionFeedback, setConversionFeedback] = useState(null);
 
   // --- Master Catalog for Draft Matching ---
   const [masterBahan, setMasterBahan] = useState([]);
@@ -179,6 +182,84 @@ export default function PencatatanPage() {
       );
     } finally {
       setEstimateSubmitting(false);
+    }
+  }
+
+  function updateConversionDraft(satuanId, patch) {
+    setConversionDrafts((prev) => {
+      const current = prev[satuanId] || { faktor: "", verified: false };
+      return {
+        ...prev,
+        [satuanId]: { ...current, ...patch },
+      };
+    });
+  }
+
+  async function handleSaveUnitConversion(item) {
+    if (!item?.satuan_id || savingSatuanId) return;
+    const draft = conversionDrafts[item.satuan_id] || {
+      faktor: "",
+      verified: false,
+    };
+    const faktorNum = Number(draft.faktor);
+
+    if (!Number.isFinite(faktorNum) || faktorNum <= 0) {
+      setConversionFeedback({
+        type: "error",
+        text: `Faktor konversi "${item.nama_bahan}" wajib berupa angka lebih besar dari 0.`,
+      });
+      return;
+    }
+
+    if (!draft.verified) {
+      setConversionFeedback({
+        type: "error",
+        text: "Centang konfirmasi verifikasi pengukuran aktual sebelum menyimpan.",
+      });
+      return;
+    }
+
+    setSavingSatuanId(item.satuan_id);
+    setConversionFeedback(null);
+    setEstimateError("");
+
+    try {
+      await satuanApi.update(item.satuan_id, {
+        faktor_konversi: faktorNum,
+        konversi_tervalidasi: true,
+      });
+
+      const targetProdukId =
+        currentEstimasi?.produk_id || selectedProdukId || products[0]?.id;
+      const targetPouch =
+        currentEstimasi?.jumlah_target_pouch || Math.max(1, Number(pouchCount) || 1);
+
+      if (targetProdukId) {
+        const res = await estimasiApi.create({
+          produk_id: targetProdukId,
+          jumlah_target_pouch: targetPouch,
+        });
+        if (res?.data?.estimasi) {
+          setCurrentEstimasi(res.data.estimasi);
+        }
+      }
+
+      const unitRes = await satuanApi.list({ limit: 100 });
+      setMasterSatuan(unitRes?.data?.items || []);
+
+      setConversionFeedback({
+        type: "success",
+        text: `Konversi ${item.nama_bahan} (1 ${
+          item.simbol_satuan_resep || item.nama_satuan_resep
+        } = ${faktorNum} ${item.satuan_dasar}) tersimpan dan estimasi diperbarui.`,
+      });
+    } catch (err) {
+      setConversionFeedback({
+        type: "error",
+        text: formatApiError(err, "Gagal menyimpan konversi satuan."),
+      });
+    } finally {
+      setSavingSatuanId("");
     }
   }
 
@@ -624,6 +705,19 @@ export default function PencatatanPage() {
                 </article>
               </div>
 
+              {conversionFeedback && (
+                <p
+                  className="dc-record__notice"
+                  role={conversionFeedback.type === "error" ? "alert" : "status"}
+                  style={{
+                    color:
+                      conversionFeedback.type === "error" ? "#c94135" : "#008464",
+                  }}
+                >
+                  {conversionFeedback.text}
+                </p>
+              )}
+
               {!estimateLoading &&
                 (invalidConversionItems.length > 0 ||
                   missingCostItems.length > 0) && (
@@ -735,15 +829,105 @@ export default function PencatatanPage() {
                                 ).toLocaleString("id-ID")}{" "}
                                 {recipeUnit}
                                 {isInvalidConv && (
-                                  <small
+                                  <div
                                     style={{
-                                      display: "block",
-                                      color: "#995000",
+                                      marginTop: "6px",
+                                      display: "flex",
+                                      flexDirection: "column",
+                                      gap: "6px",
+                                      whiteSpace: "normal",
+                                      maxWidth: "280px",
                                     }}
                                   >
-                                    Konversi ke {item.satuan_dasar} belum
-                                    dikonfigurasi
-                                  </small>
+                                    <small style={{ color: "#995000" }}>
+                                      Konversi 1 {recipeUnit} ke{" "}
+                                      {item.satuan_dasar} belum dikonfigurasi
+                                    </small>
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "6px",
+                                      }}
+                                    >
+                                      <input
+                                        type="number"
+                                        min="0.000001"
+                                        step="any"
+                                        placeholder={`gram per 1 ${recipeUnit}`}
+                                        aria-label={`Faktor konversi ${item.nama_bahan} (${recipeUnit} ke ${item.satuan_dasar})`}
+                                        value={
+                                          conversionDrafts[item.satuan_id]
+                                            ?.faktor ?? ""
+                                        }
+                                        disabled={
+                                          savingSatuanId === item.satuan_id
+                                        }
+                                        onChange={(e) =>
+                                          updateConversionDraft(item.satuan_id, {
+                                            faktor: e.target.value,
+                                          })
+                                        }
+                                        style={{
+                                          width: "120px",
+                                          height: "30px",
+                                          padding: "0 8px",
+                                          border: "1px solid #d2d3d7",
+                                          borderRadius: "6px",
+                                          fontSize: "12px",
+                                        }}
+                                      />
+                                      <span style={{ fontSize: "12px" }}>
+                                        {item.satuan_dasar}
+                                      </span>
+                                    </div>
+                                    <label
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "6px",
+                                        fontSize: "11px",
+                                        color: "#4d515a",
+                                      }}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(
+                                          conversionDrafts[item.satuan_id]
+                                            ?.verified
+                                        )}
+                                        disabled={
+                                          savingSatuanId === item.satuan_id
+                                        }
+                                        onChange={(e) =>
+                                          updateConversionDraft(item.satuan_id, {
+                                            verified: e.target.checked,
+                                          })
+                                        }
+                                      />
+                                      <span>Terverifikasi pengukuran aktual</span>
+                                    </label>
+                                    <button
+                                      type="button"
+                                      className="dc-dash__btn dc-dash__btn--red"
+                                      style={{
+                                        height: "30px",
+                                        padding: "0 10px",
+                                        fontSize: "11px",
+                                        alignSelf: "flex-start",
+                                      }}
+                                      disabled={
+                                        savingSatuanId === item.satuan_id
+                                      }
+                                      onClick={() =>
+                                        handleSaveUnitConversion(item)
+                                      }
+                                    >
+                                      {savingSatuanId === item.satuan_id
+                                        ? "Menyimpan..."
+                                        : "Simpan konversi"}
+                                    </button>
+                                  </div>
                                 )}
                                 {showConvertedQty && (
                                   <small
