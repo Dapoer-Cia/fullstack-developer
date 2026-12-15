@@ -139,6 +139,31 @@ export async function updateSatuan(id, payload) {
     }
   }
 
+  const effectiveFactor = Number(
+    payload.faktor_konversi !== undefined
+      ? payload.faktor_konversi
+      : existing.faktor_konversi
+  );
+
+  if (payload.konversi_tervalidasi === true) {
+    if (!Number.isFinite(effectiveFactor) || effectiveFactor <= 0) {
+      throw createHttpError(
+        400,
+        "Faktor konversi harus berupa angka finite lebih besar dari 0 sebelum konversi dapat diverifikasi"
+      );
+    }
+
+    if (
+      !existing.konversi_tervalidasi &&
+      payload.faktor_konversi === undefined
+    ) {
+      throw createHttpError(
+        400,
+        "Faktor konversi wajib diisi dan diverifikasi untuk mengaktifkan status konversi_tervalidasi"
+      );
+    }
+  }
+
   try {
     return await updateSatuanById(id, existing.bahan_baku_id, payload);
   } catch (error) {

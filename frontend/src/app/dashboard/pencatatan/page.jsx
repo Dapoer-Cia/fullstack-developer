@@ -9,6 +9,7 @@ import {
   formatShortIndonesianDate,
   pembelianApi,
   produkApi,
+  satuanApi,
 } from "@/lib/api";
 import { useAdminSession } from "../AdminSessionContext";
 import DashboardSidebar from "../DashboardSidebar";
@@ -39,6 +40,9 @@ export default function PencatatanPage() {
   const [estimateLoading, setEstimateLoading] = useState(true);
   const [estimateSubmitting, setEstimateSubmitting] = useState(false);
   const [estimateError, setEstimateError] = useState("");
+  const [conversionDrafts, setConversionDrafts] = useState({});
+  const [savingSatuanId, setSavingSatuanId] = useState("");
+  const [conversionFeedback, setConversionFeedback] = useState(null);
 
   // --- Riwayat Catatan Belanja ---
   const [history, setHistory] = useState([]);
@@ -161,6 +165,81 @@ export default function PencatatanPage() {
     }
   }
 
+  function updateConversionDraft(satuanId, patch) {
+    setConversionDrafts((prev) => {
+      const current = prev[satuanId] || { faktor: "", verified: false };
+      return {
+        ...prev,
+        [satuanId]: { ...current, ...patch },
+      };
+    });
+  }
+
+  async function handleSaveUnitConversion(item) {
+    if (!item?.satuan_id || savingSatuanId) return;
+    const draft = conversionDrafts[item.satuan_id] || {
+      faktor: "",
+      verified: false,
+    };
+    const faktorNum = Number(draft.faktor);
+
+    if (!Number.isFinite(faktorNum) || faktorNum <= 0) {
+      setConversionFeedback({
+        type: "error",
+        text: `Faktor konversi "${item.nama_bahan}" wajib berupa angka lebih besar dari 0.`,
+      });
+      return;
+    }
+
+    if (!draft.verified) {
+      setConversionFeedback({
+        type: "error",
+        text: "Centang konfirmasi verifikasi pengukuran aktual sebelum menyimpan.",
+      });
+      return;
+    }
+
+    setSavingSatuanId(item.satuan_id);
+    setConversionFeedback(null);
+    setEstimateError("");
+
+    try {
+      await satuanApi.update(item.satuan_id, {
+        faktor_konversi: faktorNum,
+        konversi_tervalidasi: true,
+      });
+
+      const targetProdukId =
+        currentEstimasi?.produk_id || selectedProdukId || products[0]?.id;
+      const targetPouch =
+        currentEstimasi?.jumlah_target_pouch || Math.max(1, Number(pouchCount) || 1);
+
+      if (targetProdukId) {
+        const res = await estimasiApi.create({
+          produk_id: targetProdukId,
+          jumlah_target_pouch: targetPouch,
+        });
+        if (res?.data?.estimasi) {
+          setCurrentEstimasi(res.data.estimasi);
+        }
+      }
+
+      setConversionFeedback({
+        type: "success",
+        text: `Konversi ${item.nama_bahan} (1 ${
+          item.simbol_satuan_resep || item.nama_satuan_resep
+        } = ${faktorNum} ${item.satuan_dasar}) tersimpan dan estimasi diperbarui.`,
+      });
+    } catch (err) {
+      setConversionFeedback({
+        type: "error",
+        text: formatApiError(err, "Gagal menyimpan konversi satuan."),
+      });
+    } finally {
+      setSavingSatuanId("");
+    }
+  }
+
   const hasilPrediksi = currentEstimasi?.hasil_prediksi || null;
   const ringkasanEstimasi = hasilPrediksi?.ringkasan || null;
   const kebutuhanBahan = hasilPrediksi?.kebutuhan_bahan || [];
@@ -270,7 +349,7 @@ export default function PencatatanPage() {
                         {currentEstimasi.resep_versi ||
                           hasilPrediksi?.resep?.versi ||
                           1}{" "}
-                        · Status: {currentEstimasi.status}
+                        Â· Status: {currentEstimasi.status}
                         <br />
                         Tersimpan di database PostgreSQL.
                       </>
@@ -302,7 +381,7 @@ export default function PencatatanPage() {
                     }
                   >
                     {!isEstimateComplete && currentEstimasi
-                      ? `Parsial · belum mencakup ${incompleteItemsCount} bahan belum lengkap`
+                      ? `Parsial Â· belum mencakup ${incompleteItemsCount} bahan belum lengkap`
                       : "Berdasarkan harga rata-rata / acuan bahan"}
                   </small>
                 </article>
@@ -323,8 +402,8 @@ export default function PencatatanPage() {
                     }
                   >
                     {!isEstimateComplete && currentEstimasi
-                      ? "Parsial · lengkapi konversi/biaya satuan terlebih dahulu"
-                      : "Biaya bahan ÷ jumlah target pouch"}
+                      ? "Parsial Â· lengkapi konversi/biaya satuan terlebih dahulu"
+                      : "Biaya bahan Ã· jumlah target pouch"}
                   </small>
                 </article>
                 <article className="dc-record__summary-card dc-record__summary-card--green">
@@ -350,6 +429,19 @@ export default function PencatatanPage() {
                 </article>
               </div>
 
+              {conversionFeedback && (
+                <p
+                  className="dc-record__notice"
+                  role={conversionFeedback.type === "error" ? "alert" : "status"}
+                  style={{
+                    color:
+                      conversionFeedback.type === "error" ? "#c94135" : "#008464",
+                  }}
+                >
+                  {conversionFeedback.text}
+                </p>
+              )}
+
               {!estimateLoading &&
                 (invalidConversionItems.length > 0 ||
                   missingCostItems.length > 0) && (
@@ -364,7 +456,7 @@ export default function PencatatanPage() {
                             (it) =>
                               `${it.nama_bahan} (${
                                 it.simbol_satuan_resep || it.nama_satuan_resep
-                              } → ${it.satuan_dasar})`
+                              } â†’ ${it.satuan_dasar})`
                           )
                           .join(", ")}. Atur faktor konversi yang valid agar biaya dan stok dapat dihitung akurat.`
                       : `Biaya satuan dasar belum tersedia untuk: ${missingCostItems
@@ -461,15 +553,105 @@ export default function PencatatanPage() {
                                 ).toLocaleString("id-ID")}{" "}
                                 {recipeUnit}
                                 {isInvalidConv && (
-                                  <small
+                                  <div
                                     style={{
-                                      display: "block",
-                                      color: "#995000",
+                                      marginTop: "6px",
+                                      display: "flex",
+                                      flexDirection: "column",
+                                      gap: "6px",
+                                      whiteSpace: "normal",
+                                      maxWidth: "280px",
                                     }}
                                   >
-                                    Konversi ke {item.satuan_dasar} belum
-                                    dikonfigurasi
-                                  </small>
+                                    <small style={{ color: "#995000" }}>
+                                      Konversi 1 {recipeUnit} ke{" "}
+                                      {item.satuan_dasar} belum dikonfigurasi
+                                    </small>
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "6px",
+                                      }}
+                                    >
+                                      <input
+                                        type="number"
+                                        min="0.000001"
+                                        step="any"
+                                        placeholder={`gram per 1 ${recipeUnit}`}
+                                        aria-label={`Faktor konversi ${item.nama_bahan} (${recipeUnit} ke ${item.satuan_dasar})`}
+                                        value={
+                                          conversionDrafts[item.satuan_id]
+                                            ?.faktor ?? ""
+                                        }
+                                        disabled={
+                                          savingSatuanId === item.satuan_id
+                                        }
+                                        onChange={(e) =>
+                                          updateConversionDraft(item.satuan_id, {
+                                            faktor: e.target.value,
+                                          })
+                                        }
+                                        style={{
+                                          width: "120px",
+                                          height: "30px",
+                                          padding: "0 8px",
+                                          border: "1px solid #d2d3d7",
+                                          borderRadius: "6px",
+                                          fontSize: "12px",
+                                        }}
+                                      />
+                                      <span style={{ fontSize: "12px" }}>
+                                        {item.satuan_dasar}
+                                      </span>
+                                    </div>
+                                    <label
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "6px",
+                                        fontSize: "11px",
+                                        color: "#4d515a",
+                                      }}
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(
+                                          conversionDrafts[item.satuan_id]
+                                            ?.verified
+                                        )}
+                                        disabled={
+                                          savingSatuanId === item.satuan_id
+                                        }
+                                        onChange={(e) =>
+                                          updateConversionDraft(item.satuan_id, {
+                                            verified: e.target.checked,
+                                          })
+                                        }
+                                      />
+                                      <span>Terverifikasi pengukuran aktual</span>
+                                    </label>
+                                    <button
+                                      type="button"
+                                      className="dc-dash__btn dc-dash__btn--red"
+                                      style={{
+                                        height: "30px",
+                                        padding: "0 10px",
+                                        fontSize: "11px",
+                                        alignSelf: "flex-start",
+                                      }}
+                                      disabled={
+                                        savingSatuanId === item.satuan_id
+                                      }
+                                      onClick={() =>
+                                        handleSaveUnitConversion(item)
+                                      }
+                                    >
+                                      {savingSatuanId === item.satuan_id
+                                        ? "Menyimpan..."
+                                        : "Simpan konversi"}
+                                    </button>
+                                  </div>
                                 )}
                                 {showConvertedQty && (
                                   <small
@@ -590,7 +772,7 @@ export default function PencatatanPage() {
                               })`
                             : ""}
                           {!isEstimateComplete && currentEstimasi
-                            ? " · Parsial (belum termasuk bahan yang konversi/biayanya belum valid)"
+                            ? " Â· Parsial (belum termasuk bahan yang konversi/biayanya belum valid)"
                             : ""}
                         </td>
                         <td className="is-number">
@@ -657,8 +839,8 @@ export default function PencatatanPage() {
                             )}`}
                         </strong>
                         <span className="dc-history__meta">
-                          {formatShortIndonesianDate(entry.tanggal_pembelian)} ·{" "}
-                          {entry.jumlah_item} item ·{" "}
+                          {formatShortIndonesianDate(entry.tanggal_pembelian)} Â·{" "}
+                          {entry.jumlah_item} item Â·{" "}
                           {entry.metode_input === "suara"
                             ? "Voice note"
                             : "Teks"}
