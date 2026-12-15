@@ -3,6 +3,19 @@ function roundTo(value, decimals) {
   return Math.round((Number(value) + Number.EPSILON) * factor) / factor;
 }
 
+function isPositiveFiniteFactor(rawFactor) {
+  if (
+    rawFactor === null ||
+    rawFactor === undefined ||
+    rawFactor === "" ||
+    typeof rawFactor === "boolean"
+  ) {
+    return false;
+  }
+  const num = Number(rawFactor);
+  return Number.isFinite(num) && num > 0;
+}
+
 export function calculateMaterialRequirements({
   hasilProduksiResep,
   jumlahTargetProduksi,
@@ -26,12 +39,14 @@ export function calculateMaterialRequirements({
 
   const items = komposisiItems.map((komp) => {
     const jumlahPerResep = Number(komp.jumlah);
-    const faktorKonversi = Number(komp.faktor_konversi);
+    const hasValidFactor = isPositiveFiniteFactor(komp.faktor_konversi);
+    const faktorKonversi = hasValidFactor ? Number(komp.faktor_konversi) : null;
     const hargaReferensi = Number(komp.harga_referensi ?? 0);
-    const konversiTervalidasi =
+    const flagTervalidasi =
       komp.konversi_tervalidasi !== undefined
         ? Boolean(komp.konversi_tervalidasi)
         : true;
+    const konversiTervalidasi = flagTervalidasi && hasValidFactor;
 
     const kebutuhanJumlahSatuanResep = roundTo(
       jumlahPerResep * rawScaleRatio,
@@ -43,6 +58,11 @@ export function calculateMaterialRequirements({
       ledgerStat !== undefined ? roundTo(ledgerStat.saldo_stok, 4) : 0;
 
     if (!konversiTervalidasi) {
+      const unitLabel = komp.simbol_satuan || komp.nama_satuan || "satuan";
+      const reason = !hasValidFactor
+        ? `Faktor konversi satuan "${unitLabel}" ke "${komp.satuan_dasar}" untuk "${komp.nama_bahan}" tidak valid atau belum diatur.`
+        : `Konversi satuan "${unitLabel}" ke "${komp.satuan_dasar}" untuk "${komp.nama_bahan}" belum tervalidasi. Konfigurasikan faktor konversi yang valid terlebih dahulu.`;
+
       return {
         bahan_baku_id: komp.bahan_baku_id,
         nama_bahan: komp.nama_bahan,
@@ -59,11 +79,13 @@ export function calculateMaterialRequirements({
         selisih_stok: null,
         kekurangan_stok: null,
         status_stok: "konversi_tidak_valid",
+        status_validasi: "konversi_tidak_valid",
         biaya_satuan_dasar: null,
         sumber_biaya: null,
         status_biaya: "konversi_tidak_valid",
         harga_referensi: hargaReferensi > 0 ? roundTo(hargaReferensi, 4) : null,
         total_biaya_bahan: null,
+        pesan_validasi: reason,
       };
     }
 
@@ -74,7 +96,7 @@ export function calculateMaterialRequirements({
 
     let biayaSatuanAktual = null;
     let sumberBiaya = null;
-    let statusBiaya = "harga_tidak_tersedia";
+    let statusBiaya = "biaya_tidak_tersedia";
 
     if (ledgerStat && ledgerStat.rata_biaya_masuk > 0) {
       biayaSatuanAktual = roundTo(ledgerStat.rata_biaya_masuk, 4);
@@ -96,6 +118,17 @@ export function calculateMaterialRequirements({
       kebutuhanJumlahDasar > stokTersedia
         ? roundTo(kebutuhanJumlahDasar - stokTersedia, 4)
         : 0;
+    const statusStok = kekuranganStok > 0 ? "stok_tidak_cukup" : "cukup";
+
+    let statusValidasi = "cukup";
+    let pesanValidasi = null;
+    if (statusStok === "stok_tidak_cukup") {
+      statusValidasi = "stok_tidak_cukup";
+      pesanValidasi = `Stok "${komp.nama_bahan}" tidak mencukupi (kurang ${kekuranganStok} ${komp.satuan_dasar}).`;
+    } else if (statusBiaya === "biaya_tidak_tersedia") {
+      statusValidasi = "biaya_tidak_tersedia";
+      pesanValidasi = `Biaya satuan dasar untuk "${komp.nama_bahan}" (${komp.satuan_dasar}) belum tersedia.`;
+    }
 
     return {
       bahan_baku_id: komp.bahan_baku_id,
@@ -112,21 +145,25 @@ export function calculateMaterialRequirements({
       stok_tersedia: stokTersedia,
       selisih_stok: selisihStok,
       kekurangan_stok: kekuranganStok,
-      status_stok: kekuranganStok > 0 ? "kurang" : "cukup",
+      status_stok: statusStok,
+      status_validasi: statusValidasi,
       biaya_satuan_dasar: biayaSatuanAktual,
       sumber_biaya: sumberBiaya,
       status_biaya: statusBiaya,
       harga_referensi: hargaReferensi > 0 ? roundTo(hargaReferensi, 4) : null,
       total_biaya_bahan: estimasiTotalBiaya,
+      pesan_validasi: pesanValidasi,
     };
   });
 
-  const bahanKurang = items.filter((item) => item.status_stok === "kurang");
+  const bahanKurang = items.filter(
+    (item) => item.status_stok === "stok_tidak_cukup"
+  );
   const konversiTidakValid = items.filter(
     (item) => item.status_stok === "konversi_tidak_valid"
   );
   const bahanTanpaHarga = items.filter(
-    (item) => item.status_biaya === "harga_tidak_tersedia"
+    (item) => item.status_biaya === "biaya_tidak_tersedia"
   );
   const itemsDenganBiayaValid = items.filter(
     (item) => item.total_biaya_bahan !== null
@@ -177,6 +214,21 @@ export function calculateMaterialRequirements({
       ? roundTo(totalBiayaProduksi / targetQty, 2)
       : null;
 
+  const bahanPerluKonfigurasi = items
+    .filter(
+      (item) =>
+        item.status_stok === "konversi_tidak_valid" ||
+        item.status_biaya === "biaya_tidak_tersedia"
+    )
+    .map((item) => ({
+      bahan_baku_id: item.bahan_baku_id,
+      nama_bahan: item.nama_bahan,
+      satuan_resep: item.simbol_satuan_resep || item.nama_satuan_resep,
+      satuan_dasar: item.satuan_dasar,
+      status: item.status_validasi,
+      pesan: item.pesan_validasi,
+    }));
+
   return {
     hasil_produksi_resep: baseYield,
     jumlah_produksi_dihitung: targetQty,
@@ -200,6 +252,7 @@ export function calculateMaterialRequirements({
       },
       total_biaya_produksi: totalBiayaProduksi,
       hpp_per_pouch: hppPerPouch,
+      bahan_perlu_konfigurasi: bahanPerluKonfigurasi,
     },
   };
 }

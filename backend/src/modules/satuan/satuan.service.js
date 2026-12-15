@@ -3,11 +3,50 @@ import {
   checkSatuanInUse,
   deleteSatuanById,
   findAllSatuan,
+  findBahanSatuanDasar,
   findDuplicateSatuanName,
   findSatuanById,
   insertSatuan,
   updateSatuanById,
 } from "./satuan.repository.js";
+
+const UNIT_SYNONYM_GROUPS = [
+  new Set(["gram", "gr", "g"]),
+  new Set(["kilogram", "kg", "kilo"]),
+  new Set(["liter", "l", "ltr"]),
+  new Set(["mililiter", "ml", "cc"]),
+  new Set(["butir", "btr"]),
+  new Set(["pcs", "buah", "biji", "unit"]),
+];
+
+function areUnitsEquivalent(unitA, unitB) {
+  const a = String(unitA ?? "").trim().toLowerCase();
+  const b = String(unitB ?? "").trim().toLowerCase();
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return UNIT_SYNONYM_GROUPS.some((group) => group.has(a) && group.has(b));
+}
+
+function resolveKonversiTervalidasi({
+  satuanDasar,
+  namaSatuan,
+  simbol,
+  faktorKonversi,
+  explicitFlag,
+}) {
+  if (typeof explicitFlag === "boolean") {
+    return explicitFlag;
+  }
+  const factorNum = Number(faktorKonversi);
+  if (
+    factorNum === 1 &&
+    !areUnitsEquivalent(satuanDasar, namaSatuan) &&
+    !areUnitsEquivalent(satuanDasar, simbol)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 function createHttpError(statusCode, publicMessage) {
   const error = new Error(publicMessage);
@@ -40,8 +79,8 @@ export async function getSatuanDetail(id) {
 }
 
 export async function createSatuan(payload) {
-  const bahanExists = await checkBahanExists(payload.bahan_baku_id);
-  if (!bahanExists) {
+  const bahan = await findBahanSatuanDasar(payload.bahan_baku_id);
+  if (!bahan) {
     throw createHttpError(404, "Bahan baku tidak ditemukan");
   }
 
@@ -56,8 +95,19 @@ export async function createSatuan(payload) {
     );
   }
 
+  const konversiTervalidasi = resolveKonversiTervalidasi({
+    satuanDasar: bahan.satuan_dasar,
+    namaSatuan: payload.nama_satuan,
+    simbol: payload.simbol,
+    faktorKonversi: payload.faktor_konversi,
+    explicitFlag: payload.konversi_tervalidasi,
+  });
+
   try {
-    return await insertSatuan(payload);
+    return await insertSatuan({
+      ...payload,
+      konversi_tervalidasi: konversiTervalidasi,
+    });
   } catch (error) {
     if (error.code === "23505") {
       throw createHttpError(

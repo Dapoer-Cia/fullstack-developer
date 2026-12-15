@@ -145,6 +145,14 @@ export async function checkBahanExists(bahanBakuId, db = pool) {
   return result.rowCount > 0;
 }
 
+export async function findBahanSatuanDasar(bahanBakuId, db = pool) {
+  const result = await db.query(
+    "SELECT id, satuan_dasar FROM bahan_baku WHERE id = $1 LIMIT 1;",
+    [bahanBakuId]
+  );
+  return result.rows[0] || null;
+}
+
 export async function insertSatuan({
   bahan_baku_id,
   nama_satuan,
