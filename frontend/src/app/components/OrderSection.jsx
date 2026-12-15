@@ -16,12 +16,33 @@ function formatRupiah(amount) {
 export default function OrderSection() {
   const [quantity, setQuantity] = useState(MIN_QUANTITY);
   const [pulseKey, setPulseKey] = useState(0);
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState({
+    nama: "",
+    lokasi: "",
+    jumlah: String(MIN_QUANTITY),
+  });
+  const [formError, setFormError] = useState("");
 
   useEffect(() => {
     if (quantity === MIN_QUANTITY && pulseKey === 0) return undefined;
     const timer = window.setTimeout(() => setPulseKey(0), 300);
     return () => window.clearTimeout(timer);
   }, [quantity, pulseKey]);
+
+  useEffect(() => {
+    if (!formOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setFormOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [formOpen]);
 
   const totalPrice = quantity * PRICE_PER_POUCH;
 
@@ -35,24 +56,59 @@ export default function OrderSection() {
     setPulseKey((k) => k + 1);
   };
 
-  const orderMessage = [
-    `Halo Bu Eka (Dapoer Cia), saya ingin memesan:`,
-    `- Produk: ${PRODUCT_NAME}`,
-    `- Jumlah: ${quantity} Pouch`,
-    `- Perkiraan Total: ${formatRupiah(totalPrice)}`,
-    ``,
-    `Nama Penerima: `,
-    `Alamat Lengkap: `,
-  ].join("\n");
+  const openForm = () => {
+    setForm((prev) => ({ ...prev, jumlah: String(quantity) }));
+    setFormError("");
+    setFormOpen(true);
+  };
 
-  const whatsappHref = getWhatsappHref(orderMessage);
+  const updateField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    if (formError) setFormError("");
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    const nama = form.nama.trim();
+    const lokasi = form.lokasi.trim();
+    const jumlah = Math.floor(Number(form.jumlah));
+
+    if (!nama) {
+      setFormError("Nama pembeli wajib diisi.");
+      return;
+    }
+    if (!lokasi) {
+      setFormError("Lokasi pembeli wajib diisi.");
+      return;
+    }
+    if (!Number.isFinite(jumlah) || jumlah < MIN_QUANTITY) {
+      setFormError(`Jumlah beli minimal ${MIN_QUANTITY} pouch.`);
+      return;
+    }
+
+    const message = [
+      `Halo Bu Eka (Dapoer Cia), saya ingin memesan:`,
+      `- Produk: ${PRODUCT_NAME}`,
+      `- Jumlah: ${jumlah} Pouch`,
+      `- Perkiraan Total: ${formatRupiah(jumlah * PRICE_PER_POUCH)}`,
+      ``,
+      `Nama Pembeli: ${nama}`,
+      `Lokasi Pembeli: ${lokasi}`,
+    ].join("\n");
+
+    window.open(getWhatsappHref(message), "_blank", "noopener,noreferrer");
+    setQuantity(Math.max(MIN_QUANTITY, jumlah));
+    setFormOpen(false);
+  };
+
+  const formTotal = Math.max(0, Math.floor(Number(form.jumlah)) || 0) * PRICE_PER_POUCH;
 
   return (
     <section
       id="order"
       className="dc-order"
       aria-labelledby="order-section-heading"
-      style={{ overflow: "hidden" }}
     >
       <div className="dc-order__ring-left" aria-hidden="true" />
 
@@ -63,14 +119,8 @@ export default function OrderSection() {
             alt="Kemasan Onde Ketawa Unyil Dapoer Cia Netto 100g"
             width={536}
             height={697}
-            sizes="(max-width: 960px) 340px, 340px"
+            sizes="340px"
             className="dc-order__pack-img"
-            style={{
-              position: "relative",
-              width: "340px",
-              maxWidth: "100%",
-              height: "auto",
-            }}
           />
         </Reveal>
 
@@ -130,11 +180,11 @@ export default function OrderSection() {
           </div>
 
           <div className="dc-order__cta-row">
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
               className="dc-order__wa-btn"
+              onClick={openForm}
+              aria-haspopup="dialog"
             >
               <svg
                 width="16"
@@ -151,7 +201,7 @@ export default function OrderSection() {
                 <path d="M9 7V5a3 3 0 0 1 6 0v2" />
               </svg>
               <span>Pesan via WhatsApp</span>
-            </a>
+            </button>
           </div>
 
           <div className="dc-order__footnote">
@@ -178,6 +228,103 @@ export default function OrderSection() {
           </div>
         </Reveal>
       </div>
+
+      {formOpen && (
+        <div
+          className="dc-orderform"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="orderform-title"
+          onClick={() => setFormOpen(false)}
+        >
+          <form
+            className="dc-orderform__dialog"
+            onSubmit={handleSubmit}
+            onClick={(event) => event.stopPropagation()}
+            noValidate
+          >
+            <button
+              type="button"
+              className="dc-orderform__close"
+              onClick={() => setFormOpen(false)}
+              aria-label="Tutup formulir pemesanan"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+
+            <h3 id="orderform-title" className="dc-orderform__title">
+              Isi data pemesanan
+            </h3>
+            <p className="dc-orderform__subtitle">
+              Lengkapi data berikut, lalu kamu akan diarahkan ke WhatsApp Bu
+              Eka.
+            </p>
+
+            <label className="dc-orderform__field">
+              <span>Nama pembeli</span>
+              <input
+                type="text"
+                name="nama"
+                autoComplete="name"
+                placeholder="Contoh: Sinta Pramesti"
+                value={form.nama}
+                onChange={(event) => updateField("nama", event.target.value)}
+                autoFocus
+              />
+            </label>
+
+            <label className="dc-orderform__field">
+              <span>Lokasi pembeli</span>
+              <input
+                type="text"
+                name="lokasi"
+                autoComplete="street-address"
+                placeholder="Contoh: Cipinang Melayu, Jakarta Timur"
+                value={form.lokasi}
+                onChange={(event) => updateField("lokasi", event.target.value)}
+              />
+            </label>
+
+            <label className="dc-orderform__field">
+              <span>Jumlah beli (pouch)</span>
+              <input
+                type="number"
+                name="jumlah"
+                inputMode="numeric"
+                min={MIN_QUANTITY}
+                step="1"
+                value={form.jumlah}
+                onChange={(event) => updateField("jumlah", event.target.value)}
+              />
+              <small>
+                Minimal {MIN_QUANTITY} pouch · Perkiraan total{" "}
+                <strong>{formatRupiah(formTotal)}</strong>
+              </small>
+            </label>
+
+            {formError && (
+              <p className="dc-orderform__error" role="alert">
+                {formError}
+              </p>
+            )}
+
+            <button type="submit" className="dc-orderform__submit">
+              Lanjut ke WhatsApp
+            </button>
+          </form>
+        </div>
+      )}
     </section>
   );
 }

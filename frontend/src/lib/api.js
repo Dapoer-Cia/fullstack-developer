@@ -1,7 +1,11 @@
+const DEPLOYED_API_URL = "https://dapoer-cia-backend.vercel.app/api/v1";
+
 const rawApiBaseUrl =
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.NEXT_PUBLIC_API_BASE_URL ||
-  (process.env.NODE_ENV === "production" ? "" : "http://localhost:5000/api/v1");
+  (process.env.NODE_ENV === "production"
+    ? DEPLOYED_API_URL
+    : "http://localhost:5000/api/v1");
 
 export const API_BASE_URL = rawApiBaseUrl.replace(/\/+$/, "");
 
