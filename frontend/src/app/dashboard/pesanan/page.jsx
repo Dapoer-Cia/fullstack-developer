@@ -69,6 +69,10 @@ export default function PesananPage() {
     };
   }, [fetchOrders]);
 
+  const pendingCount = useMemo(
+    () => orders.filter((order) => order.status === "menunggu_konfirmasi").length,
+    [orders]
+  );
   const doneCount = useMemo(
     () => orders.filter((order) => order.status === "selesai").length,
     [orders]
@@ -80,6 +84,9 @@ export default function PesananPage() {
 
   const visibleOrders = useMemo(() => {
     if (filter === "all") return orders;
+    if (filter === "pending") {
+      return orders.filter((order) => order.status === "menunggu_konfirmasi");
+    }
     if (filter === "done") {
       return orders.filter((order) => order.status === "selesai");
     }
@@ -173,10 +180,10 @@ export default function PesananPage() {
 
         <section className="dc-orders__summary" aria-label="Ringkasan pesanan">
           <article className="dc-orders__summary-card dc-orders__summary-card--pending">
-            <span>Dibatalkan</span>
+            <span>Belum diproses</span>
             <div>
-              <strong>{loading ? "-" : cancelledCount}</strong>
-              <p>Transaksi penjualan yang dibatalkan</p>
+              <strong>{loading ? "-" : pendingCount}</strong>
+              <p>Pesanan masuk yang menunggu konfirmasi admin</p>
             </div>
           </article>
           <article className="dc-orders__summary-card dc-orders__summary-card--done">
@@ -193,6 +200,7 @@ export default function PesananPage() {
           <div className="dc-orders__filters" role="tablist" aria-label="Filter pesanan">
             {[
               ["all", `Semua (${orders.length})`],
+              ["pending", `Belum diproses (${pendingCount})`],
               ["done", `Selesai (${doneCount})`],
               ["cancelled", `Dibatalkan (${cancelledCount})`],
             ].map(([key, label]) => (
@@ -239,6 +247,15 @@ export default function PesananPage() {
                   !error &&
                   visibleOrders.map((order) => {
                     const isDone = order.status === "selesai";
+                    const isPending = order.status === "menunggu_konfirmasi";
+                    const statusLabel = isDone
+                      ? "Selesai"
+                      : isPending
+                      ? "Belum diproses"
+                      : "Dibatalkan";
+                    const channelOrLocation = order.lokasi_pembeli
+                      ? `${order.lokasi_pembeli} (${order.kanal_penjualan || "public_web"})`
+                      : order.kanal_penjualan || "-";
                     return (
                       <tr key={order.id}>
                         <td>
@@ -252,7 +269,7 @@ export default function PesananPage() {
                             {formatShortIndonesianDate(order.tanggal_penjualan)}
                           </small>
                         </td>
-                        <td>{order.kanal_penjualan || "-"}</td>
+                        <td>{channelOrLocation}</td>
                         <td>
                           {order.jumlah_terjual}{" "}
                           {order.satuan_produk || "bungkus"}
@@ -263,11 +280,11 @@ export default function PesananPage() {
                               isDone ? "done" : "pending"
                             }`}
                           >
-                            {isDone ? "Selesai" : "Dibatalkan"}
+                            {statusLabel}
                           </span>
                         </td>
                         <td className="dc-orders__total">
-                          {formatRupiah(order.total_penjualan)}
+                          {isPending ? "Menunggu harga" : formatRupiah(order.total_penjualan)}
                         </td>
                         <td>
                           <button
@@ -335,6 +352,12 @@ export default function PesananPage() {
                 <dt>Kanal penjualan</dt>
                 <dd>{selectedOrder.kanal_penjualan || "-"}</dd>
               </div>
+              {selectedOrder.lokasi_pembeli && (
+                <div>
+                  <dt>Lokasi pembeli</dt>
+                  <dd>{selectedOrder.lokasi_pembeli}</dd>
+                </div>
+              )}
               <div>
                 <dt>Metode pembayaran</dt>
                 <dd>{selectedOrder.metode_pembayaran || "-"}</dd>
@@ -356,12 +379,20 @@ export default function PesananPage() {
               <div>
                 <dt>Status</dt>
                 <dd>
-                  {selectedOrder.status === "selesai" ? "Selesai" : "Dibatalkan"}
+                  {selectedOrder.status === "selesai"
+                    ? "Selesai"
+                    : selectedOrder.status === "menunggu_konfirmasi"
+                    ? "Belum diproses"
+                    : "Dibatalkan"}
                 </dd>
               </div>
               <div>
                 <dt>Total</dt>
-                <dd>{formatRupiah(selectedOrder.total_penjualan)}</dd>
+                <dd>
+                  {selectedOrder.status === "menunggu_konfirmasi"
+                    ? "Menunggu konfirmasi admin"
+                    : formatRupiah(selectedOrder.total_penjualan)}
+                </dd>
               </div>
               {selectedOrder.catatan && (
                 <div>
@@ -375,7 +406,8 @@ export default function PesananPage() {
                 {detailError}
               </p>
             )}
-            {selectedOrder.status === "selesai" && (
+            {(selectedOrder.status === "selesai" ||
+              selectedOrder.status === "menunggu_konfirmasi") && (
               <button
                 type="button"
                 className="dc-orders__action"

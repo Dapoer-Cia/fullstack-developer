@@ -3,13 +3,16 @@ import pool from "../../config/database.js";
 import { findProdukBasicById } from "../resep/resep.repository.js";
 import {
   cancelPenjualanRow,
+  findActiveSingletonAdminId,
   findAllPenjualan,
   findCompletedBatchIdsForProdukIds,
+  findDefaultActiveProdukForPublicOrder,
   findPenjualanById,
   findPenjualanByKodeTransaksi,
   findStokProdukJadiSummary,
   getActiveSoldQtyByBatchIds,
   insertPenjualanRow,
+  insertPublicOrderRow,
   lockBatchesByIdsInOrder,
   updatePenjualanRow,
 } from "./penjualan.repository.js";
@@ -461,40 +464,43 @@ export async function updatePenjualan(id, payload) {
       );
     }
 
-    const lockedBatches = await lockBatchesByIdsInOrder(
-      [existing.batch_produksi_id],
-      client
-    );
-    const batch = lockedBatches[0];
+    if (existing.batch_produksi_id) {
+      const lockedBatches = await lockBatchesByIdsInOrder(
+        [existing.batch_produksi_id],
+        client
+      );
+      const batch = lockedBatches[0];
+
+      const targetJumlahCheck = payload.jumlah_terjual ?? existing.jumlah_terjual;
+      if (targetJumlahCheck !== existing.jumlah_terjual) {
+        const otherSoldMap = await getActiveSoldQtyByBatchIds(
+          [batch.id],
+          existing.id,
+          client
+        );
+        const otherSold = otherSoldMap.get(batch.id) ?? 0;
+        const maxAllowed = Math.max(0, Number(batch.jumlah_produksi) - otherSold);
+
+        if (targetJumlahCheck > maxAllowed) {
+          throw createHttpError(
+            409,
+            `Stok produk jadi pada batch "${batch.kode_batch}" tidak mencukupi untuk perubahan jumlah. Maksimal tersedia: ${maxAllowed} ${existing.satuan_produk}, diminta: ${targetJumlahCheck} ${existing.satuan_produk}.`,
+            [
+              {
+                field: "jumlah_terjual",
+                batch_produksi_id: batch.id,
+                kode_batch: batch.kode_batch,
+                stok_tersedia: maxAllowed,
+                jumlah_diminta: targetJumlahCheck,
+              },
+            ]
+          );
+        }
+      }
+    }
 
     const targetJumlah = payload.jumlah_terjual ?? existing.jumlah_terjual;
     const targetHarga = payload.harga_satuan ?? existing.harga_satuan;
-
-    if (targetJumlah !== existing.jumlah_terjual) {
-      const otherSoldMap = await getActiveSoldQtyByBatchIds(
-        [batch.id],
-        existing.id,
-        client
-      );
-      const otherSold = otherSoldMap.get(batch.id) ?? 0;
-      const maxAllowed = Math.max(0, Number(batch.jumlah_produksi) - otherSold);
-
-      if (targetJumlah > maxAllowed) {
-        throw createHttpError(
-          409,
-          `Stok produk jadi pada batch "${batch.kode_batch}" tidak mencukupi untuk perubahan jumlah. Maksimal tersedia: ${maxAllowed} ${existing.satuan_produk}, diminta: ${targetJumlah} ${existing.satuan_produk}.`,
-          [
-            {
-              field: "jumlah_terjual",
-              batch_produksi_id: batch.id,
-              kode_batch: batch.kode_batch,
-              stok_tersedia: maxAllowed,
-              jumlah_diminta: targetJumlah,
-            },
-          ]
-        );
-      }
-    }
 
     const totalPenjualan = roundTo2(targetJumlah * targetHarga);
     const totalHppBahan = roundTo2(targetJumlah * existing.hpp_per_unit);
@@ -550,8 +556,10 @@ export async function cancelPenjualan(id, payload) {
       );
     }
 
-    // Lock source production batch so stock restoration is serialized with concurrent sales
-    await lockBatchesByIdsInOrder([existing.batch_produksi_id], client);
+    // Lock source production batch if linked so stock restoration is serialized
+    if (existing.batch_produksi_id) {
+      await lockBatchesByIdsInOrder([existing.batch_produksi_id], client);
+    }
 
     const cancelled = await cancelPenjualanRow(
       id,
@@ -564,6 +572,83 @@ export async function cancelPenjualan(id, payload) {
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function createPublicOrder({
+  nama_pembeli,
+  lokasi_pembeli,
+  jumlah_beli,
+}) {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const [produk, adminId] = await Promise.all([
+      findDefaultActiveProdukForPublicOrder(client),
+      findActiveSingletonAdminId(client),
+    ]);
+
+    if (!produk) {
+      throw createHttpError(
+        503,
+        "Produk aktif belum tersedia untuk menerima pesanan"
+      );
+    }
+
+    if (!adminId) {
+      throw createHttpError(
+        503,
+        "Konfigurasi admin belum tersedia untuk menerima pesanan"
+      );
+    }
+
+    const compactDate = formatCompactDate(null);
+    let kodeTransaksi = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
+      const candidate = `ORD-${compactDate}-${suffix}`;
+      const existing = await findPenjualanByKodeTransaksi(
+        candidate,
+        null,
+        client
+      );
+      if (!existing) {
+        kodeTransaksi = candidate;
+        break;
+      }
+    }
+
+    if (!kodeTransaksi) {
+      throw createHttpError(500, "Gagal menghasilkan kode pesanan unik");
+    }
+
+    const inserted = await insertPublicOrderRow(
+      {
+        kode_transaksi: kodeTransaksi,
+        produk_id: produk.id,
+        pengguna_admin_id: adminId,
+        nama_pembeli,
+        lokasi_pembeli,
+        jumlah_beli,
+      },
+      client
+    );
+
+    await client.query("COMMIT");
+
+    return {
+      id: inserted.id,
+      nama_pembeli: inserted.nama_pelanggan,
+      lokasi_pembeli: inserted.lokasi_pembeli,
+      jumlah_beli: Number(inserted.jumlah_terjual),
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw mapPgSalesConflict(error);
   } finally {
     client.release();
   }

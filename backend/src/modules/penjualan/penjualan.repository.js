@@ -49,6 +49,7 @@ export function mapPenjualanRow(row) {
     tanggal_penjualan: toIsoDateOnly(row.tanggal_penjualan),
     kanal_penjualan: row.kanal_penjualan,
     nama_pelanggan: row.nama_pelanggan ?? null,
+    lokasi_pembeli: row.lokasi_pembeli ?? null,
     metode_pembayaran: row.metode_pembayaran ?? null,
     jumlah_terjual: Number(row.jumlah_terjual),
     harga_satuan: Number(row.harga_satuan),
@@ -138,7 +139,7 @@ export async function findAllPenjualan({
        COALESCE(SUM(cp.total_penjualan) FILTER (WHERE cp.status = 'selesai'), 0) AS total_nilai_aktif
      FROM catatan_penjualan cp
      JOIN produk p ON p.id = cp.produk_id
-     JOIN batch_produksi bp ON bp.id = cp.batch_produksi_id
+     LEFT JOIN batch_produksi bp ON bp.id = cp.batch_produksi_id
      ${whereClause};`,
     values
   );
@@ -161,7 +162,7 @@ export async function findAllPenjualan({
        pa.nama AS admin_nama
      FROM catatan_penjualan cp
      JOIN produk p ON p.id = cp.produk_id
-     JOIN batch_produksi bp ON bp.id = cp.batch_produksi_id
+     LEFT JOIN batch_produksi bp ON bp.id = cp.batch_produksi_id
      JOIN pengguna_admin pa ON pa.id = cp.pengguna_admin_id
      ${whereClause}
      ORDER BY ${sortCol} ${sortDir}, cp.dibuat_pada ${sortDir}, cp.id DESC
@@ -204,7 +205,7 @@ export async function findPenjualanById(
        pa.nama AS admin_nama
      FROM catatan_penjualan cp
      JOIN produk p ON p.id = cp.produk_id
-     JOIN batch_produksi bp ON bp.id = cp.batch_produksi_id
+     LEFT JOIN batch_produksi bp ON bp.id = cp.batch_produksi_id
      JOIN pengguna_admin pa ON pa.id = cp.pengguna_admin_id
      WHERE cp.id = $1
      LIMIT 1;`,
@@ -212,6 +213,72 @@ export async function findPenjualanById(
   );
 
   return mapPenjualanRow(result.rows[0]);
+}
+
+export async function findDefaultActiveProdukForPublicOrder(db = pool) {
+  const result = await db.query(
+    `SELECT id, nama_produk, satuan_produk
+     FROM produk
+     WHERE aktif IS TRUE
+     ORDER BY (CASE WHEN LOWER(nama_produk) LIKE '%onde ketawa%' THEN 0 ELSE 1 END), dibuat_pada ASC
+     LIMIT 1;`
+  );
+  return result.rows[0] || null;
+}
+
+export async function findActiveSingletonAdminId(db = pool) {
+  const result = await db.query(
+    `SELECT id FROM pengguna_admin WHERE aktif IS TRUE ORDER BY dibuat_pada ASC LIMIT 1;`
+  );
+  return result.rows[0]?.id || null;
+}
+
+export async function insertPublicOrderRow(
+  {
+    kode_transaksi,
+    produk_id,
+    pengguna_admin_id,
+    nama_pembeli,
+    lokasi_pembeli,
+    jumlah_beli,
+  },
+  db
+) {
+  const result = await db.query(
+    `INSERT INTO catatan_penjualan (
+       kode_transaksi,
+       produk_id,
+       batch_produksi_id,
+       pengguna_admin_id,
+       tanggal_penjualan,
+       kanal_penjualan,
+       nama_pelanggan,
+       lokasi_pembeli,
+       jumlah_terjual,
+       harga_satuan,
+       total_penjualan,
+       hpp_per_unit,
+       total_hpp_bahan,
+       status,
+       catatan
+     )
+     VALUES (
+       $1, $2, NULL, $3, CURRENT_DATE, 'public_web',
+       $4, $5, $6, 0, 0, 0, 0, 'menunggu_konfirmasi', $7
+     )
+     RETURNING id, nama_pelanggan, lokasi_pembeli, jumlah_terjual;`,
+    [
+      kode_transaksi,
+      produk_id,
+      pengguna_admin_id,
+      nama_pembeli,
+      lokasi_pembeli,
+      jumlah_beli,
+      `Pesanan publik dari ${lokasi_pembeli}`,
+    ]
+  );
+
+  return result.rows[0];
 }
 
 export async function findPenjualanByKodeTransaksi(

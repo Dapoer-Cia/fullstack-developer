@@ -1,6 +1,7 @@
 import {
   cancelPenjualan,
   createPenjualan,
+  createPublicOrder,
   getPenjualanDetail,
   listPenjualan,
   listStokProdukJadi,
@@ -9,6 +10,7 @@ import {
 import {
   validateCancelPenjualanBody,
   validateCreatePenjualanBody,
+  validateCreatePublicOrderBody,
   validateListPenjualanQuery,
   validatePenjualanUuid,
   validateStokProdukQuery,
@@ -54,6 +56,21 @@ export async function handleGetPenjualan(req, res, next) {
       success: true,
       message: "Detail transaksi penjualan berhasil diambil",
       data: { penjualan },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function handleCreatePublicOrder(req, res, next) {
+  try {
+    const payload = validateCreatePublicOrderBody(req.body);
+    const result = await createPublicOrder(payload);
+
+    return res.status(201).json({
+      success: true,
+      message: "Pesanan berhasil disimpan",
+      data: result,
     });
   } catch (error) {
     return next(error);

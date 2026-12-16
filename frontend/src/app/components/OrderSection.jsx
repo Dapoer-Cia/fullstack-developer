@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Reveal from "./Reveal";
+import { formatApiError, penjualanApi } from "@/lib/api";
 import { getWhatsappHref } from "@/lib/whatsapp";
 
 const PRODUCT_NAME = "Onde Ketawa Unyil Dapoer Cia";
@@ -23,6 +24,7 @@ export default function OrderSection() {
     jumlah: String(MIN_QUANTITY),
   });
   const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (quantity === MIN_QUANTITY && pulseKey === 0) return undefined;
@@ -33,7 +35,7 @@ export default function OrderSection() {
   useEffect(() => {
     if (!formOpen) return undefined;
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") setFormOpen(false);
+      if (event.key === "Escape" && !submitting) setFormOpen(false);
     };
     window.addEventListener("keydown", handleKeyDown);
     const previousOverflow = document.body.style.overflow;
@@ -42,7 +44,7 @@ export default function OrderSection() {
       window.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [formOpen]);
+  }, [formOpen, submitting]);
 
   const totalPrice = quantity * PRICE_PER_POUCH;
 
@@ -67,8 +69,9 @@ export default function OrderSection() {
     if (formError) setFormError("");
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting) return;
 
     const nama = form.nama.trim();
     const lokasi = form.lokasi.trim();
@@ -87,19 +90,51 @@ export default function OrderSection() {
       return;
     }
 
-    const message = [
-      `Halo Bu Eka (Dapoer Cia), saya ingin memesan:`,
-      `- Produk: ${PRODUCT_NAME}`,
-      `- Jumlah: ${jumlah} Pouch`,
-      `- Perkiraan Total: ${formatRupiah(jumlah * PRICE_PER_POUCH)}`,
-      ``,
-      `Nama Pembeli: ${nama}`,
-      `Lokasi Pembeli: ${lokasi}`,
-    ].join("\n");
+    setFormError("");
+    setSubmitting(true);
 
-    window.open(getWhatsappHref(message), "_blank", "noopener,noreferrer");
-    setQuantity(Math.max(MIN_QUANTITY, jumlah));
-    setFormOpen(false);
+    // Buka tab kosong secara sinkron dalam event klik agar tidak diblokir popup blocker browser
+    const whatsappWindow = window.open("", "_blank");
+    if (whatsappWindow) {
+      whatsappWindow.opener = null;
+    }
+
+    try {
+      await penjualanApi.createPublic({
+        nama_pembeli: nama,
+        lokasi_pembeli: lokasi,
+        jumlah_beli: jumlah,
+      });
+
+      const message = [
+        `Halo Bu Eka (Dapoer Cia), saya ingin memesan:`,
+        `- Produk: ${PRODUCT_NAME}`,
+        `- Jumlah: ${jumlah} Pouch`,
+        `- Perkiraan Total: ${formatRupiah(jumlah * PRICE_PER_POUCH)}`,
+        ``,
+        `Nama Pembeli: ${nama}`,
+        `Lokasi Pembeli: ${lokasi}`,
+      ].join("\n");
+
+      const whatsappHref = getWhatsappHref(message);
+      if (whatsappWindow && !whatsappWindow.closed) {
+        whatsappWindow.location.href = whatsappHref;
+      } else {
+        window.open(whatsappHref, "_blank", "noopener,noreferrer");
+      }
+
+      setQuantity(Math.max(MIN_QUANTITY, jumlah));
+      setFormOpen(false);
+    } catch (err) {
+      if (whatsappWindow && !whatsappWindow.closed) {
+        whatsappWindow.close();
+      }
+      setFormError(
+        formatApiError(err, "Gagal mencatat pesanan. Silakan coba lagi.")
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const formTotal = Math.max(0, Math.floor(Number(form.jumlah)) || 0) * PRICE_PER_POUCH;
@@ -235,7 +270,9 @@ export default function OrderSection() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="orderform-title"
-          onClick={() => setFormOpen(false)}
+          onClick={() => {
+            if (!submitting) setFormOpen(false);
+          }}
         >
           <form
             className="dc-orderform__dialog"
@@ -246,7 +283,10 @@ export default function OrderSection() {
             <button
               type="button"
               className="dc-orderform__close"
-              onClick={() => setFormOpen(false)}
+              onClick={() => {
+                if (!submitting) setFormOpen(false);
+              }}
+              disabled={submitting}
               aria-label="Tutup formulir pemesanan"
             >
               <svg
@@ -319,8 +359,13 @@ export default function OrderSection() {
               </p>
             )}
 
-            <button type="submit" className="dc-orderform__submit">
-              Lanjut ke WhatsApp
+            <button
+              type="submit"
+              className="dc-orderform__submit"
+              disabled={submitting}
+              aria-busy={submitting}
+            >
+              {submitting ? "Menyimpan pesanan..." : "Lanjut ke WhatsApp"}
             </button>
           </form>
         </div>

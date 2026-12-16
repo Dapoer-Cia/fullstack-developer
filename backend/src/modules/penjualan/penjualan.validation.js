@@ -73,7 +73,7 @@ const listPenjualanQuerySchema = z
     batch_produksi_id: z
       .uuid("batch_produksi_id harus berupa UUID yang valid")
       .optional(),
-    status: z.enum(["selesai", "dibatalkan"]).optional(),
+    status: z.enum(["menunggu_konfirmasi", "selesai", "dibatalkan"]).optional(),
     kanal_penjualan: z.string().trim().max(100).optional(),
     search: z.string().trim().max(150).optional(),
     sort_by: z
@@ -244,6 +244,33 @@ function assertPlainObjectBody(body, { allowUndefined = false } = {}) {
   }
 
   return body;
+}
+
+const publicOrderBodySchema = z.object({
+  nama_pembeli: z
+    .string({ error: "nama_pembeli wajib diisi" })
+    .trim()
+    .min(1, "nama_pembeli tidak boleh kosong")
+    .max(150, "nama_pembeli maksimal 150 karakter"),
+  lokasi_pembeli: z
+    .string({ error: "lokasi_pembeli wajib diisi" })
+    .trim()
+    .min(1, "lokasi_pembeli tidak boleh kosong")
+    .max(200, "lokasi_pembeli maksimal 200 karakter"),
+  jumlah_beli: z
+    .number({ error: "jumlah_beli wajib berupa angka bulat positif" })
+    .int("jumlah_beli harus berupa bilangan bulat")
+    .min(1, "jumlah_beli harus lebih besar dari 0")
+    .max(10000000, "jumlah_beli melebihi batas maksimum"),
+});
+
+export function validateCreatePublicOrderBody(body) {
+  const rawBody = assertPlainObjectBody(body);
+  const parsed = publicOrderBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    throwValidationError("Input pesanan publik tidak valid", parsed.error);
+  }
+  return parsed.data;
 }
 
 export function validatePenjualanUuid(id, label = "ID transaksi penjualan") {

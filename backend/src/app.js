@@ -102,6 +102,11 @@ app.use((req, res, next) => {
     return next();
   }
 
+  // Public unauthenticated order submission endpoint (protected by validation & rate limiting).
+  if (!hasCookie && req.path === "/api/v1/penjualan/public") {
+    return next();
+  }
+
   // Reject mutating requests without a trusted browser Origin or non-browser service credential.
   return res.status(403).json({
     success: false,
