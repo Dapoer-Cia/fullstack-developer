@@ -482,4 +482,112 @@ describe("Inline Order Status Completion (PATCH /api/v1/penjualan/:id/status)", 
       )
     );
   });
+
+  it("Constraint 022: pending/dibatalkan nilai 0 diterima, nilai negatif ditolak, selesai wajib batch dan nilai positif", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      // 1. Pending (menunggu_konfirmasi) dengan harga 0 dan total 0 diterima
+      const pendingInsert = await client.query(
+        `INSERT INTO catatan_penjualan
+           (kode_transaksi, produk_id, batch_produksi_id, pengguna_admin_id, tanggal_penjualan, kanal_penjualan, nama_pelanggan, lokasi_pembeli, jumlah_terjual, harga_satuan, total_penjualan, status)
+         VALUES ($1, $2, NULL, $3, CURRENT_DATE, 'public_web', $4, 'Depok', 2, 0, 0, 'menunggu_konfirmasi')
+         RETURNING id;`,
+        [`${PREFIX}-C1-${Date.now()}`, activeProdukId, admin.id, `${PREFIX} C1`]
+      );
+      const pendingId = pendingInsert.rows[0].id;
+
+      // 2. Pending dengan harga negatif ditolak (SQLSTATE 23514)
+      await client.query("SAVEPOINT sp_pend_neg_price;");
+      await assert.rejects(
+        () =>
+          client.query(
+            `INSERT INTO catatan_penjualan
+               (kode_transaksi, produk_id, batch_produksi_id, pengguna_admin_id, tanggal_penjualan, kanal_penjualan, nama_pelanggan, jumlah_terjual, harga_satuan, total_penjualan, status)
+             VALUES ($1, $2, NULL, $3, CURRENT_DATE, 'public_web', $4, 2, -100, 0, 'menunggu_konfirmasi');`,
+            [`${PREFIX}-C1N1-${Date.now()}`, activeProdukId, admin.id, `${PREFIX} C1N1`]
+          ),
+        (err) => err?.code === "23514"
+      );
+      await client.query("ROLLBACK TO SAVEPOINT sp_pend_neg_price;");
+
+      // 3. Pending dengan total negatif ditolak (SQLSTATE 23514)
+      await client.query("SAVEPOINT sp_pend_neg_total;");
+      await assert.rejects(
+        () =>
+          client.query(
+            `INSERT INTO catatan_penjualan
+               (kode_transaksi, produk_id, batch_produksi_id, pengguna_admin_id, tanggal_penjualan, kanal_penjualan, nama_pelanggan, jumlah_terjual, harga_satuan, total_penjualan, status)
+             VALUES ($1, $2, NULL, $3, CURRENT_DATE, 'public_web', $4, 2, 0, -500, 'menunggu_konfirmasi');`,
+            [`${PREFIX}-C1N2-${Date.now()}`, activeProdukId, admin.id, `${PREFIX} C1N2`]
+          ),
+        (err) => err?.code === "23514"
+      );
+      await client.query("ROLLBACK TO SAVEPOINT sp_pend_neg_total;");
+
+      // 4. Pesanan publik dibatalkan dengan batch_produksi_id = NULL dan nilai 0 diterima
+      await client.query(
+        `UPDATE catatan_penjualan
+         SET status = 'dibatalkan', dibatalkan_pada = CURRENT_TIMESTAMP
+         WHERE id = $1;`,
+        [pendingId]
+      );
+
+      // 5. Pesanan dibatalkan dengan nilai negatif ditolak (SQLSTATE 23514)
+      await client.query("SAVEPOINT sp_neg_cancel_price;");
+      await assert.rejects(
+        () =>
+          client.query(
+            `INSERT INTO catatan_penjualan
+               (kode_transaksi, produk_id, batch_produksi_id, pengguna_admin_id, tanggal_penjualan, kanal_penjualan, nama_pelanggan, jumlah_terjual, harga_satuan, total_penjualan, status, dibatalkan_pada)
+             VALUES ($1, $2, NULL, $3, CURRENT_DATE, 'public_web', $4, 2, -100, 0, 'dibatalkan', CURRENT_TIMESTAMP);`,
+            [`${PREFIX}-C2-${Date.now()}`, activeProdukId, admin.id, `${PREFIX} C2`]
+          ),
+        (err) => err?.code === "23514"
+      );
+      await client.query("ROLLBACK TO SAVEPOINT sp_neg_cancel_price;");
+
+      await client.query("SAVEPOINT sp_neg_cancel_total;");
+      await assert.rejects(
+        () =>
+          client.query(
+            `INSERT INTO catatan_penjualan
+               (kode_transaksi, produk_id, batch_produksi_id, pengguna_admin_id, tanggal_penjualan, kanal_penjualan, nama_pelanggan, jumlah_terjual, harga_satuan, total_penjualan, status, dibatalkan_pada)
+             VALUES ($1, $2, NULL, $3, CURRENT_DATE, 'public_web', $4, 2, 0, -200, 'dibatalkan', CURRENT_TIMESTAMP);`,
+            [`${PREFIX}-C2T-${Date.now()}`, activeProdukId, admin.id, `${PREFIX} C2T`]
+          ),
+        (err) => err?.code === "23514"
+      );
+      await client.query("ROLLBACK TO SAVEPOINT sp_neg_cancel_total;");
+
+      // 6. Pesanan selesai tanpa batch produksi ditolak (SQLSTATE 23514)
+      await client.query("SAVEPOINT sp_nobatch;");
+      await assert.rejects(
+        () =>
+          client.query(
+            `INSERT INTO catatan_penjualan
+               (kode_transaksi, produk_id, batch_produksi_id, pengguna_admin_id, tanggal_penjualan, kanal_penjualan, nama_pelanggan, jumlah_terjual, harga_satuan, total_penjualan, status)
+             VALUES ($1, $2, NULL, $3, CURRENT_DATE, 'public_web', $4, 2, 15000, 30000, 'selesai');`,
+            [`${PREFIX}-C3-${Date.now()}`, activeProdukId, admin.id, `${PREFIX} C3`]
+          ),
+        (err) => err?.code === "23514"
+      );
+      await client.query("ROLLBACK TO SAVEPOINT sp_nobatch;");
+
+      // 7. Pesanan selesai dengan batch produksi, harga, dan total positif diterima
+      const doneInsert = await client.query(
+        `INSERT INTO catatan_penjualan
+           (kode_transaksi, produk_id, batch_produksi_id, pengguna_admin_id, tanggal_penjualan, kanal_penjualan, nama_pelanggan, jumlah_terjual, harga_satuan, total_penjualan, status)
+         VALUES ($1, $2, $3, $4, CURRENT_DATE, 'whatsapp', $5, 2, 15000, 30000, 'selesai')
+         RETURNING id;`,
+        [`${PREFIX}-C4-${Date.now()}`, activeProdukId, validBatchId, admin.id, `${PREFIX} C4`]
+      );
+      assert.ok(doneInsert.rows[0].id);
+
+      await client.query("ROLLBACK");
+    } finally {
+      client.release();
+    }
+  });
 });
