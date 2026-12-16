@@ -3,6 +3,7 @@ import pool from "../../config/database.js";
 import { findProdukBasicById } from "../resep/resep.repository.js";
 import {
   cancelPenjualanRow,
+  completePendingPenjualanRow,
   findActiveSingletonAdminId,
   findAllPenjualan,
   findCompletedBatchIdsForProdukIds,
@@ -645,6 +646,139 @@ export async function createPublicOrder({
       nama_pembeli: inserted.nama_pelanggan,
       lokasi_pembeli: inserted.lokasi_pembeli,
       jumlah_beli: Number(inserted.jumlah_terjual),
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw mapPgSalesConflict(error);
+  } finally {
+    client.release();
+  }
+}
+
+export async function completePenjualanOrder(
+  id,
+  { batch_produksi_id, harga_satuan }
+) {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const existing = await findPenjualanById(id, { forUpdate: true }, client);
+    if (!existing) {
+      throw createHttpError(404, "Transaksi penjualan tidak ditemukan");
+    }
+
+    if (existing.status === "dibatalkan") {
+      throw createHttpError(
+        409,
+        "Transaksi penjualan yang sudah dibatalkan tidak dapat diselesaikan"
+      );
+    }
+
+    if (existing.status === "selesai") {
+      throw createHttpError(
+        409,
+        "Pesanan sudah berstatus selesai dan tidak dapat diproses dua kali"
+      );
+    }
+
+    if (existing.status !== "menunggu_konfirmasi") {
+      throw createHttpError(
+        409,
+        `Status pesanan "${existing.status}" tidak dapat diubah menjadi selesai`
+      );
+    }
+
+    const lockedBatches = await lockBatchesByIdsInOrder(
+      [batch_produksi_id],
+      client
+    );
+    if (lockedBatches.length === 0) {
+      throw createHttpError(404, "Batch produksi tidak ditemukan", [
+        { field: "batch_produksi_id", message: "Batch produksi tidak ditemukan" },
+      ]);
+    }
+
+    const batch = lockedBatches[0];
+    if (batch.status !== "selesai") {
+      throw createHttpError(
+        409,
+        `Batch "${batch.kode_batch}" belum berstatus selesai (status saat ini: ${batch.status})`,
+        [
+          {
+            field: "batch_produksi_id",
+            message: "Batch produksi harus berstatus selesai",
+          },
+        ]
+      );
+    }
+
+    if (batch.produk_id !== existing.produk_id) {
+      throw createHttpError(
+        409,
+        `Batch "${batch.kode_batch}" bukan untuk produk pesanan ini`,
+        [
+          {
+            field: "batch_produksi_id",
+            message: "Produk pada batch tidak sesuai dengan pesanan",
+          },
+        ]
+      );
+    }
+
+    const produk = await findProdukBasicById(existing.produk_id, client);
+    if (!produk || !produk.aktif) {
+      throw createHttpError(
+        409,
+        `Produk "${existing.nama_produk}" sedang tidak aktif`
+      );
+    }
+
+    const soldMap = await getActiveSoldQtyByBatchIds(
+      [batch.id],
+      existing.id,
+      client
+    );
+    const alreadySold = soldMap.get(batch.id) ?? 0;
+    const available = Math.max(0, Number(batch.jumlah_produksi) - alreadySold);
+
+    if (available < existing.jumlah_terjual) {
+      throw createHttpError(
+        409,
+        `Stok produk jadi pada batch "${batch.kode_batch}" tidak mencukupi. Tersedia: ${available} ${existing.satuan_produk}, diminta: ${existing.jumlah_terjual} ${existing.satuan_produk}.`,
+        [
+          {
+            field: "batch_produksi_id",
+            batch_produksi_id: batch.id,
+            kode_batch: batch.kode_batch,
+            stok_tersedia: available,
+            jumlah_diminta: existing.jumlah_terjual,
+            kekurangan: existing.jumlah_terjual - available,
+          },
+        ]
+      );
+    }
+
+    const totalPenjualan = roundTo2(existing.jumlah_terjual * harga_satuan);
+    const hppPerUnit = extractHppPerUnitFromSnapshot(batch.snapshot_resep);
+    const totalHppBahan = roundTo2(existing.jumlah_terjual * hppPerUnit);
+
+    const updated = await completePendingPenjualanRow(
+      id,
+      {
+        batch_produksi_id: batch.id,
+        harga_satuan,
+        total_penjualan: totalPenjualan,
+        hpp_per_unit: hppPerUnit,
+        total_hpp_bahan: totalHppBahan,
+      },
+      client
+    );
+
+    await client.query("COMMIT");
+    return {
+      penjualan: updated,
     };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});

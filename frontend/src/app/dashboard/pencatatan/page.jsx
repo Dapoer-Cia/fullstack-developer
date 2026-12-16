@@ -226,9 +226,8 @@ export default function PencatatanPage() {
 
       setConversionFeedback({
         type: "success",
-        text: `Konversi ${item.nama_bahan} (1 ${
-          item.simbol_satuan_resep || item.nama_satuan_resep
-        } = ${faktorNum} ${item.satuan_dasar}) tersimpan dan estimasi diperbarui.`,
+        text: `Konversi ${item.nama_bahan} (1 ${item.simbol_satuan_resep || item.nama_satuan_resep
+          } = ${faktorNum} ${item.satuan_dasar}) tersimpan dan estimasi diperbarui.`,
       });
     } catch (err) {
       setConversionFeedback({
@@ -335,10 +334,10 @@ export default function PencatatanPage() {
                     {estimateError
                       ? "Perhatian estimasi"
                       : currentEstimasi
-                      ? currentEstimasi.nama_produk ||
+                        ? currentEstimasi.nama_produk ||
                         hasilPrediksi?.produk?.nama_produk ||
                         "Estimasi tersimpan"
-                      : "Perhitungan resep database"}
+                        : "Perhitungan resep database"}
                   </strong>
                   <span>
                     {estimateError ? (
@@ -370,8 +369,8 @@ export default function PencatatanPage() {
                     {estimateLoading
                       ? "Memuat..."
                       : totalEstimasiCost === null
-                      ? "Belum tersedia"
-                      : formatRupiah(totalEstimasiCost)}
+                        ? "Belum tersedia"
+                        : formatRupiah(totalEstimasiCost)}
                   </strong>
                   <small
                     style={
@@ -391,8 +390,8 @@ export default function PencatatanPage() {
                     {estimateLoading
                       ? "Memuat..."
                       : hppPerPouch === null
-                      ? "Belum tersedia"
-                      : formatRupiah(hppPerPouch)}
+                        ? "Belum tersedia"
+                        : formatRupiah(hppPerPouch)}
                   </strong>
                   <small
                     style={
@@ -402,8 +401,8 @@ export default function PencatatanPage() {
                     }
                   >
                     {!isEstimateComplete && currentEstimasi
-                      ? "Parsial Â· lengkapi konversi/biaya satuan terlebih dahulu"
-                      : "Biaya bahan Ã· jumlah target pouch"}
+                      ? "Parsial · lengkapi konversi/biaya satuan terlebih dahulu"
+                      : "Estimasi biaya bahan per pouch"}
                   </small>
                 </article>
                 <article className="dc-record__summary-card dc-record__summary-card--green">
@@ -412,12 +411,12 @@ export default function PencatatanPage() {
                     {estimateLoading
                       ? "Memuat..."
                       : ringkasanEstimasi
-                      ? invalidConversionItems.length > 0
-                        ? "Perlu konversi"
-                        : ringkasanEstimasi.semua_stok_cukup
-                        ? "Stok cukup"
-                        : `${ringkasanEstimasi.jumlah_bahan_kurang} bahan kurang`
-                      : "Belum dihitung"}
+                        ? invalidConversionItems.length > 0
+                          ? "Perlu konversi"
+                          : ringkasanEstimasi.semua_stok_cukup
+                            ? "Stok cukup"
+                            : `${ringkasanEstimasi.jumlah_bahan_kurang} bahan kurang`
+                        : "Belum dihitung"}
                   </strong>
                   <small>
                     {ringkasanEstimasi
@@ -452,16 +451,15 @@ export default function PencatatanPage() {
                   >
                     {invalidConversionItems.length > 0
                       ? `Konversi satuan belum dikonfigurasi: ${invalidConversionItems
-                          .map(
-                            (it) =>
-                              `${it.nama_bahan} (${
-                                it.simbol_satuan_resep || it.nama_satuan_resep
-                              } â†’ ${it.satuan_dasar})`
-                          )
-                          .join(", ")}. Atur faktor konversi yang valid agar biaya dan stok dapat dihitung akurat.`
+                        .map(
+                          (it) =>
+                            `${it.nama_bahan} (${it.simbol_satuan_resep || it.nama_satuan_resep
+                            } â†’ ${it.satuan_dasar})`
+                        )
+                        .join(", ")}. Atur faktor konversi yang valid agar biaya dan stok dapat dihitung akurat.`
                       : `Biaya satuan dasar belum tersedia untuk: ${missingCostItems
-                          .map((it) => `${it.nama_bahan} (${it.satuan_dasar})`)
-                          .join(", ")}.`}
+                        .map((it) => `${it.nama_bahan} (${it.satuan_dasar})`)
+                        .join(", ")}.`}
                   </p>
                 )}
 
@@ -470,18 +468,16 @@ export default function PencatatanPage() {
                   <div>
                     <h3>
                       {currentEstimasi
-                        ? `Kebutuhan ${kebutuhanBahan.length} bahan untuk ${currentEstimasi.jumlah_target_pouch} ${
-                            currentEstimasi.satuan_produk || "pouch"
-                          }`
+                        ? `Kebutuhan ${kebutuhanBahan.length} bahan untuk ${currentEstimasi.jumlah_target_pouch} ${currentEstimasi.satuan_produk || "pouch"
+                        }`
                         : "Rincian kebutuhan bahan baku"}
                     </h3>
                     <p>
                       {currentEstimasi
-                        ? `Dihitung dari komposisi resep aktif (${
-                            currentEstimasi.nama_produk ||
-                            hasilPrediksi?.produk?.nama_produk ||
-                            "Produk"
-                          }) dan saldo persediaan aktual.`
+                        ? `Dihitung dari komposisi resep aktif (${currentEstimasi.nama_produk ||
+                        hasilPrediksi?.produk?.nama_produk ||
+                        "Produk"
+                        }) dan saldo persediaan aktual.`
                         : "Belum ada estimasi produksi yang dihitung."}
                     </p>
                   </div>
@@ -535,7 +531,7 @@ export default function PencatatanPage() {
                             item.kebutuhan_jumlah_dasar !== null &&
                             item.kebutuhan_jumlah_dasar !== undefined &&
                             String(recipeUnit || "").toLowerCase() !==
-                              String(item.satuan_dasar || "").toLowerCase();
+                            String(item.satuan_dasar || "").toLowerCase();
 
                           return (
                             <tr
@@ -767,9 +763,8 @@ export default function PencatatanPage() {
                         <td colSpan="4">
                           Total estimasi biaya bahan baku
                           {currentEstimasi
-                            ? ` (${currentEstimasi.jumlah_target_pouch} ${
-                                currentEstimasi.satuan_produk || "pouch"
-                              })`
+                            ? ` (${currentEstimasi.jumlah_target_pouch} ${currentEstimasi.satuan_produk || "pouch"
+                            })`
                             : ""}
                           {!isEstimateComplete && currentEstimasi
                             ? " Â· Parsial (belum termasuk bahan yang konversi/biayanya belum valid)"
@@ -852,12 +847,11 @@ export default function PencatatanPage() {
                       <div className="dc-history__side">
                         <strong>{formatRupiah(entry.total_pembelian)}</strong>
                         <span
-                          className={`dc-history__badge${
-                            entry.status === "dikonfirmasi" ||
+                          className={`dc-history__badge${entry.status === "dikonfirmasi" ||
                             entry.status === "confirmed"
-                              ? " is-ok"
-                              : ""
-                          }`}
+                            ? " is-ok"
+                            : ""
+                            }`}
                         >
                           {entry.status}
                         </span>

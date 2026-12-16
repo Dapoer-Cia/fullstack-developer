@@ -526,3 +526,28 @@ export async function cancelPenjualanRow(id, { alasan_pembatalan }, db) {
 
   return findPenjualanById(id, {}, db);
 }
+
+export async function completePendingPenjualanRow(id, data, db) {
+  await db.query(
+    `UPDATE catatan_penjualan
+     SET batch_produksi_id = $2,
+         harga_satuan = $3::numeric,
+         total_penjualan = $4::numeric,
+         hpp_per_unit = $5::numeric,
+         total_hpp_bahan = $6::numeric,
+         status = 'selesai',
+         diperbarui_pada = CURRENT_TIMESTAMP
+     WHERE id = $1
+       AND status = 'menunggu_konfirmasi';`,
+    [
+      id,
+      data.batch_produksi_id,
+      Number(data.harga_satuan).toFixed(2),
+      Number(data.total_penjualan).toFixed(2),
+      Number(data.hpp_per_unit).toFixed(2),
+      Number(data.total_hpp_bahan).toFixed(2),
+    ]
+  );
+
+  return findPenjualanById(id, {}, db);
+}
