@@ -54,6 +54,7 @@ export async function queryDashboardSummary({ tanggal_dari, tanggal_sampai }) {
       pool.query(
         `SELECT
            COUNT(*) FILTER (WHERE status = 'selesai')::int AS jumlah_aktif,
+           COUNT(*) FILTER (WHERE status = 'menunggu_konfirmasi')::int AS jumlah_menunggu_konfirmasi,
            COUNT(*) FILTER (WHERE status = 'dibatalkan')::int AS jumlah_dibatalkan,
            COALESCE(SUM(jumlah_terjual) FILTER (WHERE status = 'selesai'), 0)::int AS total_pouch_terjual,
            COALESCE(SUM(total_penjualan) FILTER (WHERE status = 'selesai'), 0) AS total_penjualan,
@@ -149,6 +150,9 @@ export async function queryDashboardSummary({ tanggal_dari, tanggal_sampai }) {
     },
     transaksi: {
       jumlah_transaksi_penjualan: Number(s.jumlah_aktif),
+      jumlah_transaksi_penjualan_menunggu_konfirmasi: Number(
+        s.jumlah_menunggu_konfirmasi
+      ),
       jumlah_transaksi_penjualan_dibatalkan: jumlahPenjualanDibatalkan,
       total_pouch_terjual: Number(s.total_pouch_terjual),
       jumlah_pembelian_terkonfirmasi: Number(p.jumlah_terkonfirmasi),

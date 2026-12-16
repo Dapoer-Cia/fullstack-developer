@@ -141,6 +141,7 @@ export default function DashboardHomeClient() {
   };
   const transaksi = summary?.transaksi || {
     jumlah_transaksi_penjualan: 0,
+    jumlah_transaksi_penjualan_menunggu_konfirmasi: 0,
     jumlah_transaksi_penjualan_dibatalkan: 0,
     jumlah_pembelian_terkonfirmasi: 0,
     jumlah_biaya_operasional_aktif: 0,
@@ -193,7 +194,7 @@ export default function DashboardHomeClient() {
                 ? "Memuat ringkasan usaha dari database..."
                 : error
                 ? "Gagal mengambil ringkasan usaha dari server."
-                : `Ringkasan usaha Â· Data transaksi aktual (${monthLabel}).`}
+                : `Ringkasan usaha · Data transaksi aktual (${monthLabel}).`}
             </p>
           </div>
           <label className="dc-dash__month">
@@ -248,7 +249,7 @@ export default function DashboardHomeClient() {
               {loading ? "Memuat..." : formatRupiah(keuangan.total_pengeluaran)}
             </p>
             <p className="dc-dash__stat-note">
-              Belanja {formatRupiah(keuangan.total_pembelian_bahan_baku)} Â·
+              Belanja {formatRupiah(keuangan.total_pembelian_bahan_baku)} ·
               Operasional {formatRupiah(keuangan.total_biaya_operasional)}
             </p>
           </article>
@@ -263,7 +264,7 @@ export default function DashboardHomeClient() {
                 ? "Memuat..."
                 : formatRupiah(keuangan.laba_rugi_operasional)}
             </p>
-            <p className="dc-dash__stat-note">Penjualan âˆ’ pengeluaran</p>
+            <p className="dc-dash__stat-note">Penjualan - pengeluaran</p>
           </article>
         </section>
 
@@ -305,7 +306,7 @@ export default function DashboardHomeClient() {
                         ?.total_biaya_bahan ?? 0
                     )}
                   </strong>{" "}
-                  Â· HPP{" "}
+                  · HPP{" "}
                   <strong>
                     {formatRupiah(
                       latestEstimasi.hasil_prediksi?.ringkasan
@@ -327,7 +328,7 @@ export default function DashboardHomeClient() {
                   </span>
                 </div>
                 <p className="dc-dash__card-text">
-                  Biaya <strong>Rp 0</strong> Â· HPP <strong>Rp 0</strong>
+                  Biaya <strong>Rp 0</strong> · HPP <strong>Rp 0</strong>
                 </p>
               </>
             )}
@@ -346,15 +347,24 @@ export default function DashboardHomeClient() {
                 <p className="dc-dash__order-num">
                   {loading
                     ? "-"
-                    : transaksi.jumlah_transaksi_penjualan_dibatalkan}
+                    : transaksi.jumlah_transaksi_penjualan_menunggu_konfirmasi ??
+                      0}
                 </p>
-                <p className="dc-dash__order-lbl">Dibatalkan</p>
+                <p className="dc-dash__order-lbl">Belum diproses</p>
               </div>
               <div className="dc-dash__order-stat">
                 <p className="dc-dash__order-num">
                   {loading ? "-" : transaksi.jumlah_transaksi_penjualan}
                 </p>
                 <p className="dc-dash__order-lbl">Selesai</p>
+              </div>
+              <div className="dc-dash__order-stat">
+                <p className="dc-dash__order-num">
+                  {loading
+                    ? "-"
+                    : transaksi.jumlah_transaksi_penjualan_dibatalkan}
+                </p>
+                <p className="dc-dash__order-lbl">Dibatalkan</p>
               </div>
             </div>
             <Link href="/dashboard/pesanan" className="dc-dash__link">
@@ -415,6 +425,8 @@ export default function DashboardHomeClient() {
                   JENIS_TRANSAKSI_LABELS[tx.jenis_transaksi] ||
                   tx.jenis_transaksi;
                 const isCancelled = tx.status === "dibatalkan";
+                const isPendingOrder = tx.status === "menunggu_konfirmasi";
+                const statusText = isPendingOrder ? "Belum diproses" : tx.status;
                 return (
                   <li
                     key={`${tx.jenis_transaksi}-${tx.id}`}
@@ -430,12 +442,14 @@ export default function DashboardHomeClient() {
                     <div className="dc-dash__tx-body">
                       <p>{tx.deskripsi}</p>
                       <span>
-                        {jenisLabel} Â· {formatShortIndonesianDate(tx.tanggal)} Â·{" "}
-                        {tx.status}
+                        {jenisLabel} · {formatShortIndonesianDate(tx.tanggal)} ·{" "}
+                        {statusText}
                       </span>
                     </div>
                     {isCancelled ? (
                       <span className="dc-dash__status">Dibatalkan</span>
+                    ) : isPendingOrder ? (
+                      <span className="dc-dash__status">Belum diproses</span>
                     ) : (
                       <span
                         className={`dc-dash__amount dc-dash__amount--${tone}`}
@@ -450,8 +464,8 @@ export default function DashboardHomeClient() {
 
           <p className="dc-dash__footnote">
             Stok produk jadi tersedia:{" "}
-            {produksi.stok_produk_jadi_tersedia_saat_ini} pouch Â· Total produksi
-            selesai ({monthLabel}): {produksi.total_pouch_diproduksi} pouch Â·
+            {produksi.stok_produk_jadi_tersedia_saat_ini} pouch · Total produksi
+            selesai ({monthLabel}): {produksi.total_pouch_diproduksi} pouch ·
             Terjual: {transaksi.total_pouch_terjual} pouch.
           </p>
         </section>
