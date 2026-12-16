@@ -377,6 +377,12 @@ export const penjualanApi = {
   stokProduk: (query) => apiRequest("/penjualan/stok-produk", { query }),
   detail: (id) => apiRequest(`/penjualan/${id}`),
   create: (body) => apiRequest("/penjualan", { method: "POST", body }),
+  createPublic: (body) =>
+    apiRequest("/penjualan/public", {
+      method: "POST",
+      body,
+      suppressUnauthorizedEvent: true,
+    }),
   update: (id, body) =>
     apiRequest(`/penjualan/${id}`, { method: "PATCH", body }),
   cancel: (id, body) =>
