@@ -193,8 +193,8 @@ export default function DashboardHomeClient() {
               {loading
                 ? "Memuat ringkasan usaha dari database..."
                 : error
-                ? "Gagal mengambil ringkasan usaha dari server."
-                : `Ringkasan usaha · Data transaksi aktual (${monthLabel}).`}
+                  ? "Gagal mengambil ringkasan usaha dari server."
+                  : `Ringkasan usaha · Data transaksi aktual (${monthLabel}).`}
             </p>
           </div>
           <label className="dc-dash__month">
@@ -348,7 +348,7 @@ export default function DashboardHomeClient() {
                   {loading
                     ? "-"
                     : transaksi.jumlah_transaksi_penjualan_menunggu_konfirmasi ??
-                      0}
+                    0}
                 </p>
                 <p className="dc-dash__order-lbl">Belum diproses</p>
               </div>
