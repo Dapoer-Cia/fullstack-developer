@@ -386,3 +386,23 @@ export function validateCancelPenjualanBody(body) {
   }
   return parsed.data;
 }
+
+const updatePenjualanStatusBodySchema = z.object({
+  status: z.enum(["selesai"], {
+    error: "status hanya dapat diubah menjadi selesai",
+  }),
+  batch_produksi_id: z.uuid("batch_produksi_id harus berupa UUID yang valid"),
+  harga_satuan: createPositiveCurrencySchema("harga_satuan"),
+});
+
+export function validateUpdatePenjualanStatusBody(body) {
+  const rawBody = assertPlainObjectBody(body);
+  const parsed = updatePenjualanStatusBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    throwValidationError(
+      "Input perubahan status pesanan tidak valid",
+      parsed.error
+    );
+  }
+  return parsed.data;
+}

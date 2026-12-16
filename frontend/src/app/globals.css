@@ -5142,6 +5142,69 @@ body {
   color: #008464;
 }
 
+.dc-orders__status-select {
+  border: 1px solid transparent;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  padding-right: 12px;
+}
+
+.dc-orders__status-select:focus-visible {
+  border-color: currentColor;
+}
+
+.dc-orders__status-select:disabled {
+  cursor: default;
+  opacity: 0.9;
+}
+
+.dc-orders__feedback {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #eafaf3;
+  color: #008464;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dc-orders__complete-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  margin-bottom: 14px;
+}
+
+.dc-orders__complete-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #292c34;
+}
+
+.dc-orders__complete-field select,
+.dc-orders__complete-field input {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d6d9e0;
+  border-radius: 9px;
+  background: #fff;
+  color: #292c34;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.dc-orders__complete-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 .dc-orders__total {
   font-weight: 600;
 }

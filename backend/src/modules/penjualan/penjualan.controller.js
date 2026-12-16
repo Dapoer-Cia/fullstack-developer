@@ -1,5 +1,6 @@
 import {
   cancelPenjualan,
+  completePenjualanOrder,
   createPenjualan,
   createPublicOrder,
   getPenjualanDetail,
@@ -15,6 +16,7 @@ import {
   validatePenjualanUuid,
   validateStokProdukQuery,
   validateUpdatePenjualanBody,
+  validateUpdatePenjualanStatusBody,
 } from "./penjualan.validation.js";
 
 export async function handleListPenjualan(req, res, next) {
@@ -102,6 +104,22 @@ export async function handleUpdatePenjualan(req, res, next) {
       success: true,
       message: "Transaksi penjualan berhasil diperbarui",
       data: { penjualan },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function handleUpdatePenjualanStatus(req, res, next) {
+  try {
+    const id = validatePenjualanUuid(req.params.id);
+    const payload = validateUpdatePenjualanStatusBody(req.body);
+    const result = await completePenjualanOrder(id, payload);
+
+    return res.status(200).json({
+      success: true,
+      message: "Status pesanan berhasil diperbarui menjadi selesai",
+      data: result,
     });
   } catch (error) {
     return next(error);

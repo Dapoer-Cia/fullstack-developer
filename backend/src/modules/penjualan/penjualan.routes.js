@@ -8,6 +8,7 @@ import {
   handleListPenjualan,
   handleListStokProdukJadi,
   handleUpdatePenjualan,
+  handleUpdatePenjualanStatus,
 } from "./penjualan.controller.js";
 
 const PUBLIC_ORDER_WINDOW_MS = 15 * 60 * 1000;
@@ -65,6 +66,7 @@ router.get("/stok-produk", handleListStokProdukJadi);
 router.get("/:id", handleGetPenjualan);
 router.post("/", handleCreatePenjualan);
 router.patch("/:id", handleUpdatePenjualan);
+router.patch("/:id/status", handleUpdatePenjualanStatus);
 router.patch("/:id/cancel", handleCancelPenjualan);
 
 export default router;

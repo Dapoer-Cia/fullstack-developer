@@ -385,6 +385,8 @@ export const penjualanApi = {
     }),
   update: (id, body) =>
     apiRequest(`/penjualan/${id}`, { method: "PATCH", body }),
+  updateStatus: (id, body) =>
+    apiRequest(`/penjualan/${id}/status`, { method: "PATCH", body }),
   cancel: (id, body) =>
     apiRequest(`/penjualan/${id}/cancel`, { method: "PATCH", body }),
 };

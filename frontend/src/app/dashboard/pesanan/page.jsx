@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  batchApi,
   formatApiError,
   formatRupiah,
   formatShortIndonesianDate,
@@ -38,7 +39,15 @@ export default function PesananPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionBusyId, setActionBusyId] = useState("");
+  const [statusBusyId, setStatusBusyId] = useState("");
+  const [statusFeedback, setStatusFeedback] = useState("");
   const [detailError, setDetailError] = useState("");
+  const [completionTarget, setCompletionTarget] = useState(null);
+  const [batchOptions, setBatchOptions] = useState([]);
+  const [batchLoading, setBatchLoading] = useState(false);
+  const [selectedBatchId, setSelectedBatchId] = useState("");
+  const [hargaSatuanInput, setHargaSatuanInput] = useState("15000");
+  const [completionError, setCompletionError] = useState("");
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -129,6 +138,91 @@ export default function PesananPage() {
     }
   }
 
+  async function openCompletionDialog(order) {
+    setCompletionTarget(order);
+    setCompletionError("");
+    setStatusFeedback("");
+    setSelectedBatchId(order.batch_produksi_id || "");
+    setHargaSatuanInput(
+      Number(order.harga_satuan) > 0 ? String(order.harga_satuan) : "15000"
+    );
+    setBatchOptions([]);
+    setBatchLoading(true);
+
+    try {
+      const res = await batchApi.list({
+        status: "selesai",
+        produk_id: order.produk_id,
+        limit: 100,
+      });
+      const items = res?.data?.items || [];
+      setBatchOptions(items);
+      if (!order.batch_produksi_id && items.length > 0) {
+        setSelectedBatchId(items[0].id);
+      }
+    } catch (err) {
+      setCompletionError(
+        formatApiError(err, "Gagal memuat daftar batch produksi selesai.")
+      );
+    } finally {
+      setBatchLoading(false);
+    }
+  }
+
+  function handleStatusSelectChange(order, nextStatus) {
+    if (statusBusyId || order.status !== "menunggu_konfirmasi") return;
+    if (nextStatus === "selesai") {
+      openCompletionDialog(order);
+    }
+  }
+
+  async function handleCompleteOrder(event) {
+    event.preventDefault();
+    if (!completionTarget || statusBusyId) return;
+
+    const hargaSatuan = Number(hargaSatuanInput);
+    if (!selectedBatchId) {
+      setCompletionError("Pilih batch produksi selesai terlebih dahulu.");
+      return;
+    }
+    if (!Number.isFinite(hargaSatuan) || hargaSatuan <= 0) {
+      setCompletionError("Harga satuan harus berupa angka lebih besar dari 0.");
+      return;
+    }
+
+    setCompletionError("");
+    setStatusBusyId(completionTarget.id);
+
+    try {
+      const res = await penjualanApi.updateStatus(completionTarget.id, {
+        status: "selesai",
+        batch_produksi_id: selectedBatchId,
+        harga_satuan: hargaSatuan,
+      });
+      const updated = res?.data?.penjualan;
+      if (updated) {
+        setOrders((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item))
+        );
+        setSelectedOrder((prev) =>
+          prev && prev.id === updated.id ? updated : prev
+        );
+      } else {
+        await fetchOrders();
+      }
+      setStatusFeedback(
+        `Pesanan #${completionTarget.kode_transaksi} berhasil diselesaikan.`
+      );
+      setCompletionTarget(null);
+    } catch (err) {
+      setCompletionError(
+        formatApiError(err, "Gagal menyelesaikan pesanan.")
+      );
+    } finally {
+      setStatusBusyId("");
+    }
+  }
+
   const monthLabel = formatYearMonthLabel(selectedMonth);
 
   return (
@@ -197,6 +291,11 @@ export default function PesananPage() {
 
         <section className="dc-orders__list">
           <h3>Semua pesanan</h3>
+          {statusFeedback && (
+            <p className="dc-orders__feedback" role="status">
+              {statusFeedback}
+            </p>
+          )}
           <div className="dc-orders__filters" role="tablist" aria-label="Filter pesanan">
             {[
               ["all", `Semua (${orders.length})`],
@@ -275,13 +374,35 @@ export default function PesananPage() {
                           {order.satuan_produk || "bungkus"}
                         </td>
                         <td>
-                          <span
-                            className={`dc-orders__status dc-orders__status--${
-                              isDone ? "done" : "pending"
-                            }`}
-                          >
-                            {statusLabel}
-                          </span>
+                          {order.status === "dibatalkan" ? (
+                            <span className="dc-orders__status dc-orders__status--pending">
+                              {statusLabel}
+                            </span>
+                          ) : (
+                            <select
+                              aria-label={`Ubah status pesanan ${order.kode_transaksi}`}
+                              className={`dc-orders__status dc-orders__status--${
+                                isDone ? "done" : "pending"
+                              } dc-orders__status-select`}
+                              value={order.status}
+                              disabled={
+                                isDone || statusBusyId === order.id
+                              }
+                              onChange={(event) =>
+                                handleStatusSelectChange(
+                                  order,
+                                  event.target.value
+                                )
+                              }
+                            >
+                              <option value="menunggu_konfirmasi">
+                                {statusBusyId === order.id
+                                  ? "Memproses..."
+                                  : "Belum diproses"}
+                              </option>
+                              <option value="selesai">Selesai</option>
+                            </select>
+                          )}
                         </td>
                         <td className="dc-orders__total">
                           {isPending ? "Menunggu harga" : formatRupiah(order.total_penjualan)}
@@ -314,6 +435,131 @@ export default function PesananPage() {
           </p>
         </section>
       </main>
+
+      {completionTarget && (
+        <div
+          className="dc-orders__overlay"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !statusBusyId) {
+              setCompletionTarget(null);
+            }
+          }}
+        >
+          <section
+            className="dc-orders__dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dc-complete-order-title"
+          >
+            <button
+              type="button"
+              className="dc-orders__close"
+              aria-label="Tutup konfirmasi penyelesaian"
+              disabled={Boolean(statusBusyId)}
+              onClick={() => {
+                if (!statusBusyId) setCompletionTarget(null);
+              }}
+            >
+              <Icon name="close" />
+            </button>
+            <span className="dc-orders__dialog-label">Konfirmasi penyelesaian</span>
+            <h2 id="dc-complete-order-title">
+              Selesaikan #{completionTarget.kode_transaksi}
+            </h2>
+            <dl>
+              <div>
+                <dt>Pelanggan</dt>
+                <dd>{completionTarget.nama_pelanggan || "Pelanggan Umum"}</dd>
+              </div>
+              {completionTarget.lokasi_pembeli && (
+                <div>
+                  <dt>Lokasi</dt>
+                  <dd>{completionTarget.lokasi_pembeli}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Jumlah</dt>
+                <dd>
+                  {completionTarget.jumlah_terjual}{" "}
+                  {completionTarget.satuan_produk || "pouch"}
+                </dd>
+              </div>
+            </dl>
+            <form className="dc-orders__complete-form" onSubmit={handleCompleteOrder}>
+              <label className="dc-orders__complete-field">
+                <span>Batch Produksi</span>
+                <select
+                  value={selectedBatchId}
+                  onChange={(event) => setSelectedBatchId(event.target.value)}
+                  disabled={batchLoading || Boolean(statusBusyId)}
+                >
+                  {batchLoading && <option value="">Memuat batch selesai...</option>}
+                  {!batchLoading && batchOptions.length === 0 && (
+                    <option value="">Belum ada batch berstatus selesai</option>
+                  )}
+                  {!batchLoading &&
+                    batchOptions.map((batch) => (
+                      <option key={batch.id} value={batch.id}>
+                        {batch.kode_batch} · {batch.jumlah_produksi}{" "}
+                        {completionTarget.satuan_produk || "pouch"} (
+                        {formatShortIndonesianDate(batch.tanggal_produksi)})
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label className="dc-orders__complete-field">
+                <span>Harga Satuan (Rp)</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="100"
+                  value={hargaSatuanInput}
+                  onChange={(event) => setHargaSatuanInput(event.target.value)}
+                  disabled={Boolean(statusBusyId)}
+                />
+              </label>
+              <p className="dc-orders__footnote" style={{ margin: 0 }}>
+                Perkiraan total:{" "}
+                <strong>
+                  {formatRupiah(
+                    (Number(completionTarget.jumlah_terjual) || 0) *
+                      (Number(hargaSatuanInput) > 0 ? Number(hargaSatuanInput) : 0)
+                  )}
+                </strong>
+              </p>
+              {completionError && (
+                <p className="dc-auth__logout-error" role="alert">
+                  {completionError}
+                </p>
+              )}
+              <div className="dc-orders__complete-actions">
+                <button
+                  type="button"
+                  className="dc-orders__action"
+                  disabled={Boolean(statusBusyId)}
+                  onClick={() => setCompletionTarget(null)}
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="dc-orders__action dc-orders__action--primary"
+                  disabled={
+                    batchLoading ||
+                    batchOptions.length === 0 ||
+                    Boolean(statusBusyId)
+                  }
+                >
+                  {statusBusyId === completionTarget.id
+                    ? "Menyimpan..."
+                    : "Simpan & Selesaikan"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
       {selectedOrder && (
         <div
