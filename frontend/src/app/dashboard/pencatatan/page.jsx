@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { useAdminSession } from "../AdminSessionContext";
 import DashboardSidebar from "../DashboardSidebar";
+import DraftPembelianSection from "./DraftPembelianSection";
 
 function Icon({ name, size = 17 }) {
   const paths = {
@@ -278,12 +279,22 @@ export default function PencatatanPage() {
         </header>
 
         <div className="dc-dash__page-head dc-record__page-head">
-          <div><h2>Pencatatan</h2><p>{activeTab === "estimate" ? "Rencanakan produksi berdasarkan resep aktif di database." : "Riwayat catatan belanja yang masuk dari Telegram dan tersimpan di database."}</p></div>
+          <div>
+            <h2>Pencatatan</h2>
+            <p>
+              {activeTab === "estimate"
+                ? "Rencanakan produksi berdasarkan resep aktif di database."
+                : activeTab === "drafts"
+                ? "Periksa, edit, dan konfirmasi draft catatan belanja dari Telegram maupun Web."
+                : "Riwayat catatan belanja yang sudah dikonfirmasi di database."}
+            </p>
+          </div>
         </div>
 
         <section className="dc-record__workspace">
           <div className="dc-record__tabs" role="tablist" aria-label="Jenis pencatatan">
             <button type="button" role="tab" aria-selected={activeTab === "estimate"} className={activeTab === "estimate" ? "is-active" : ""} onClick={() => { setActiveTab("estimate"); }}>Estimasi produksi</button>
+            <button type="button" role="tab" aria-selected={activeTab === "drafts"} className={activeTab === "drafts" ? "is-active" : ""} onClick={() => { setActiveTab("drafts"); }}>Draft pembelian</button>
             <button type="button" role="tab" aria-selected={activeTab === "shopping"} className={activeTab === "shopping" ? "is-active" : ""} onClick={() => { setActiveTab("shopping"); }}>Riwayat catatan belanja</button>
           </div>
 
@@ -780,6 +791,10 @@ export default function PencatatanPage() {
                   </table>
                 </div>
               </section>
+            </div>
+          ) : activeTab === "drafts" ? (
+            <div className="dc-record__content" role="tabpanel">
+              <DraftPembelianSection onConfirmed={reloadHistory} />
             </div>
           ) : (
             <div className="dc-record__content" role="tabpanel">
