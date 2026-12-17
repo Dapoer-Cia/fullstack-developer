@@ -3,6 +3,7 @@ import env from "../../../config/env.js";
 import { normalizeAliasName } from "../../bahan-baku/bahanBaku.validation.js";
 import { lockBahanBakuRowsInOrder } from "../../persediaan/persediaan.repository.js";
 import {
+  findAllDrafts,
   findDraftByAdminAndIdempotencyKey,
   findDraftById,
   findPurchaseByIdWithDetails,
@@ -272,6 +273,27 @@ export async function createVoicePurchaseDraft({
 export async function getPurchaseDraftMasterOptions() {
   const items = await listActiveMasterOptions();
   return { items };
+}
+
+export async function listPurchaseDrafts({ adminId, filters }) {
+  const { items, totalItems } = await findAllDrafts({
+    adminId,
+    status: filters.status,
+    sumber_input: filters.sumber_input,
+    page: filters.page,
+    limit: filters.limit,
+  });
+  const totalPages = Math.max(1, Math.ceil(totalItems / filters.limit));
+
+  return {
+    items,
+    pagination: {
+      page: filters.page,
+      limit: filters.limit,
+      total_items: totalItems,
+      total_pages: totalPages,
+    },
+  };
 }
 
 export async function getPurchaseDraft({ draftId, adminId }) {

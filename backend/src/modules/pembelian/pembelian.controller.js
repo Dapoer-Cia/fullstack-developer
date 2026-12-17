@@ -7,6 +7,7 @@ import {
   getPurchaseDraft,
   getPurchaseDraftMasterOptions,
   listConfirmedPurchases,
+  listPurchaseDrafts,
   resolvePurchaseDraftItem,
   resolveVerifiedInputSource,
   updatePurchaseDraft,
@@ -14,6 +15,7 @@ import {
 import {
   validateCreateDraftBody,
   validateIdempotencyKeyHeader,
+  validateListDraftsQuery,
   validateListPurchasesQuery,
   validateResolveItemBody,
   validateUpdateDraftBody,
@@ -240,6 +242,24 @@ export async function handleConfirmDraft(req, res, next) {
       success: true,
       message:
         "Pembelian berhasil dikonfirmasi dan stok persediaan telah diperbarui",
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function handleListDrafts(req, res, next) {
+  try {
+    const filters = validateListDraftsQuery(req.query);
+    const result = await listPurchaseDrafts({
+      adminId: req.admin.id,
+      filters,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Daftar draft pembelian berhasil diambil",
       data: result,
     });
   } catch (error) {

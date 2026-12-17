@@ -12,6 +12,7 @@ import {
   handleGetDraft,
   handleGetDraftMasterOptions,
   handleGetPurchase,
+  handleListDrafts,
   handleListPurchases,
   handleResolveDraftItem,
   handleUpdateDraft,
@@ -27,7 +28,7 @@ const rawVoiceBodyParser = express.raw({
 // Static draft routes must stay above /draft/:id
 router.post(
   "/draft/voice",
-  authenticateAdminOrTelegramDraft,
+  authenticateAdminOrTelegramDraftCreate,
   rawVoiceBodyParser,
   handleCreateVoiceDraft
 );
@@ -36,6 +37,7 @@ router.get(
   authenticateAdminOrTelegramDraftCreate,
   handleGetDraftMasterOptions
 );
+router.get("/draft", authenticateAdmin, handleListDrafts);
 router.post("/draft", authenticateAdminOrTelegramDraftCreate, handleCreateDraft);
 router.post(
   "/draft/:id/resolve-item",

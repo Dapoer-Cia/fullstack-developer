@@ -310,3 +310,30 @@ export function validateListPurchasesQuery(query) {
   }
   return parsed.data;
 }
+
+const listDraftsQuerySchema = z.object({
+  status: z
+    .enum(["draft", "confirmed", "cancelled", "expired", "all"])
+    .optional()
+    .default("draft"),
+  sumber_input: z.enum(["web", "telegram"]).optional(),
+  page: z.preprocess(
+    (val) => (val === undefined || val === "" ? 1 : Number(val)),
+    z.number().int().min(1)
+  ),
+  limit: z.preprocess(
+    (val) => (val === undefined || val === "" ? 20 : Number(val)),
+    z.number().int().min(1).max(100)
+  ),
+});
+
+export function validateListDraftsQuery(query) {
+  const parsed = listDraftsQuerySchema.safeParse(query ?? {});
+  if (!parsed.success) {
+    throwValidationError(
+      "Parameter filter draft pembelian tidak valid",
+      parsed.error
+    );
+  }
+  return parsed.data;
+}

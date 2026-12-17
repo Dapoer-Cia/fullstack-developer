@@ -180,6 +180,59 @@ export async function findDraftById(id, { forUpdate = false } = {}, db = pool) {
   return result.rows[0] || null;
 }
 
+export async function findAllDrafts(
+  { adminId, status = "draft", sumber_input, page = 1, limit = 20 },
+  db = pool
+) {
+  await db.query(
+    `UPDATE draft_pembelian
+     SET status = 'expired',
+         diperbarui_pada = CURRENT_TIMESTAMP
+     WHERE pengguna_admin_id = $1
+       AND status = 'draft'
+       AND kedaluwarsa_pada < CURRENT_TIMESTAMP;`,
+    [adminId]
+  );
+
+  const values = [adminId];
+  const conditions = [`pengguna_admin_id = $1`];
+
+  if (status && status !== "all") {
+    values.push(status);
+    conditions.push(`status = $${values.length}`);
+  }
+
+  if (sumber_input) {
+    values.push(sumber_input);
+    conditions.push(`sumber_input = $${values.length}`);
+  }
+
+  const whereClause = `WHERE ${conditions.join(" AND ")}`;
+
+  const countResult = await db.query(
+    `SELECT COUNT(*)::int AS total FROM draft_pembelian ${whereClause};`,
+    values
+  );
+  const totalItems = countResult.rows[0]?.total ?? 0;
+
+  const offset = (page - 1) * limit;
+  const listValues = [...values, limit, offset];
+
+  const dataResult = await db.query(
+    `SELECT *
+     FROM draft_pembelian
+     ${whereClause}
+     ORDER BY dibuat_pada DESC
+     LIMIT $${listValues.length - 1} OFFSET $${listValues.length};`,
+    listValues
+  );
+
+  return {
+    items: dataResult.rows.map(mapDraftRow),
+    totalItems,
+  };
+}
+
 export async function markDraftExpired(id, db = pool) {
   const result = await db.query(
     `UPDATE draft_pembelian

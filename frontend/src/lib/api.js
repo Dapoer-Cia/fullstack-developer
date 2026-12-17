@@ -324,11 +324,28 @@ export const resepApi = {
 };
 
 export const pembelianApi = {
+  listDrafts: (query) => apiRequest("/pembelian/draft", { query }),
   createDraft: (body) =>
     apiRequest("/pembelian/draft", { method: "POST", body }),
+  createVoiceDraft: (file, { filename, contentType, query } = {}) =>
+    apiRequest("/pembelian/draft/voice", {
+      method: "POST",
+      query,
+      body: file,
+      headers: {
+        ...(contentType ? { "Content-Type": contentType } : {}),
+        ...(filename ? { "x-audio-filename": encodeURIComponent(filename) } : {}),
+      },
+    }),
+  getDraftMasterOptions: () => apiRequest("/pembelian/draft/master-options"),
   getDraft: (id) => apiRequest(`/pembelian/draft/${id}`),
   updateDraft: (id, body) =>
     apiRequest(`/pembelian/draft/${id}`, { method: "PATCH", body }),
+  resolveDraftItem: (id, body) =>
+    apiRequest(`/pembelian/draft/${id}/resolve-item`, {
+      method: "POST",
+      body,
+    }),
   cancelDraft: (id) =>
     apiRequest(`/pembelian/draft/${id}`, { method: "DELETE" }),
   confirmDraft: (id) =>
