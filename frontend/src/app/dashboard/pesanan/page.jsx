@@ -181,10 +181,6 @@ export default function PesananPage() {
     if (!completionTarget || statusBusyId) return;
 
     const hargaSatuan = Number(hargaSatuanInput);
-    if (!selectedBatchId) {
-      setCompletionError("Pilih batch produksi selesai terlebih dahulu.");
-      return;
-    }
     if (!Number.isFinite(hargaSatuan) || hargaSatuan <= 0) {
       setCompletionError("Harga satuan harus berupa angka lebih besar dari 0.");
       return;
@@ -196,7 +192,7 @@ export default function PesananPage() {
     try {
       const res = await penjualanApi.updateStatus(completionTarget.id, {
         status: "selesai",
-        batch_produksi_id: selectedBatchId,
+        batch_produksi_id: selectedBatchId || null,
         harga_satuan: hargaSatuan,
       });
       const updated = res?.data?.penjualan;
@@ -488,15 +484,19 @@ export default function PesananPage() {
             </dl>
             <form className="dc-orders__complete-form" onSubmit={handleCompleteOrder}>
               <label className="dc-orders__complete-field">
-                <span>Batch Produksi</span>
+                <span>Batch Produksi (Opsional untuk pesanan online)</span>
                 <select
                   value={selectedBatchId}
                   onChange={(event) => setSelectedBatchId(event.target.value)}
                   disabled={batchLoading || Boolean(statusBusyId)}
                 >
                   {batchLoading && <option value="">Memuat batch selesai...</option>}
-                  {!batchLoading && batchOptions.length === 0 && (
-                    <option value="">Belum ada batch berstatus selesai</option>
+                  {!batchLoading && (
+                    <option value="">
+                      {batchOptions.length === 0
+                        ? "Tanpa batch produksi (belum ada batch selesai)"
+                        : "Tanpa batch produksi"}
+                    </option>
                   )}
                   {!batchLoading &&
                     batchOptions.map((batch) => (
@@ -507,6 +507,12 @@ export default function PesananPage() {
                       </option>
                     ))}
                 </select>
+                {!batchLoading && batchOptions.length === 0 && (
+                  <small style={{ color: "#667084", fontWeight: 400 }}>
+                    Belum ada batch berstatus selesai. Pesanan online tetap dapat
+                    diselesaikan tanpa batch produksi.
+                  </small>
+                )}
               </label>
               <label className="dc-orders__complete-field">
                 <span>Harga Satuan (Rp)</span>
@@ -545,11 +551,7 @@ export default function PesananPage() {
                 <button
                   type="submit"
                   className="dc-orders__action dc-orders__action--primary"
-                  disabled={
-                    batchLoading ||
-                    batchOptions.length === 0 ||
-                    Boolean(statusBusyId)
-                  }
+                  disabled={batchLoading || Boolean(statusBusyId)}
                 >
                   {statusBusyId === completionTarget.id
                     ? "Menyimpan..."

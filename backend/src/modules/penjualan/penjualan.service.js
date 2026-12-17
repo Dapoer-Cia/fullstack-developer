@@ -657,7 +657,7 @@ export async function createPublicOrder({
 
 export async function completePenjualanOrder(
   id,
-  { batch_produksi_id, harga_satuan }
+  { batch_produksi_id = null, harga_satuan }
 ) {
   const client = await pool.connect();
 
@@ -690,43 +690,6 @@ export async function completePenjualanOrder(
       );
     }
 
-    const lockedBatches = await lockBatchesByIdsInOrder(
-      [batch_produksi_id],
-      client
-    );
-    if (lockedBatches.length === 0) {
-      throw createHttpError(404, "Batch produksi tidak ditemukan", [
-        { field: "batch_produksi_id", message: "Batch produksi tidak ditemukan" },
-      ]);
-    }
-
-    const batch = lockedBatches[0];
-    if (batch.status !== "selesai") {
-      throw createHttpError(
-        409,
-        `Batch "${batch.kode_batch}" belum berstatus selesai (status saat ini: ${batch.status})`,
-        [
-          {
-            field: "batch_produksi_id",
-            message: "Batch produksi harus berstatus selesai",
-          },
-        ]
-      );
-    }
-
-    if (batch.produk_id !== existing.produk_id) {
-      throw createHttpError(
-        409,
-        `Batch "${batch.kode_batch}" bukan untuk produk pesanan ini`,
-        [
-          {
-            field: "batch_produksi_id",
-            message: "Produk pada batch tidak sesuai dengan pesanan",
-          },
-        ]
-      );
-    }
-
     const produk = await findProdukBasicById(existing.produk_id, client);
     if (!produk || !produk.aktif) {
       throw createHttpError(
@@ -735,39 +698,94 @@ export async function completePenjualanOrder(
       );
     }
 
-    const soldMap = await getActiveSoldQtyByBatchIds(
-      [batch.id],
-      existing.id,
-      client
-    );
-    const alreadySold = soldMap.get(batch.id) ?? 0;
-    const available = Math.max(0, Number(batch.jumlah_produksi) - alreadySold);
+    let resolvedBatchId = null;
+    let hppPerUnit = 0;
 
-    if (available < existing.jumlah_terjual) {
+    if (batch_produksi_id) {
+      const lockedBatches = await lockBatchesByIdsInOrder(
+        [batch_produksi_id],
+        client
+      );
+      if (lockedBatches.length === 0) {
+        throw createHttpError(404, "Batch produksi tidak ditemukan", [
+          { field: "batch_produksi_id", message: "Batch produksi tidak ditemukan" },
+        ]);
+      }
+
+      const batch = lockedBatches[0];
+      if (batch.status !== "selesai") {
+        throw createHttpError(
+          409,
+          `Batch "${batch.kode_batch}" belum berstatus selesai (status saat ini: ${batch.status})`,
+          [
+            {
+              field: "batch_produksi_id",
+              message: "Batch produksi harus berstatus selesai",
+            },
+          ]
+        );
+      }
+
+      if (batch.produk_id !== existing.produk_id) {
+        throw createHttpError(
+          409,
+          `Batch "${batch.kode_batch}" bukan untuk produk pesanan ini`,
+          [
+            {
+              field: "batch_produksi_id",
+              message: "Produk pada batch tidak sesuai dengan pesanan",
+            },
+          ]
+        );
+      }
+
+      const soldMap = await getActiveSoldQtyByBatchIds(
+        [batch.id],
+        existing.id,
+        client
+      );
+      const alreadySold = soldMap.get(batch.id) ?? 0;
+      const available = Math.max(0, Number(batch.jumlah_produksi) - alreadySold);
+
+      if (available < existing.jumlah_terjual) {
+        throw createHttpError(
+          409,
+          `Stok produk jadi pada batch "${batch.kode_batch}" tidak mencukupi. Tersedia: ${available} ${existing.satuan_produk}, diminta: ${existing.jumlah_terjual} ${existing.satuan_produk}.`,
+          [
+            {
+              field: "batch_produksi_id",
+              batch_produksi_id: batch.id,
+              kode_batch: batch.kode_batch,
+              stok_tersedia: available,
+              jumlah_diminta: existing.jumlah_terjual,
+              kekurangan: existing.jumlah_terjual - available,
+            },
+          ]
+        );
+      }
+
+      resolvedBatchId = batch.id;
+      hppPerUnit = extractHppPerUnitFromSnapshot(batch.snapshot_resep);
+    } else if (existing.kanal_penjualan !== "public_web") {
       throw createHttpError(
-        409,
-        `Stok produk jadi pada batch "${batch.kode_batch}" tidak mencukupi. Tersedia: ${available} ${existing.satuan_produk}, diminta: ${existing.jumlah_terjual} ${existing.satuan_produk}.`,
+        400,
+        "batch_produksi_id wajib diisi untuk menyelesaikan transaksi non-publik",
         [
           {
             field: "batch_produksi_id",
-            batch_produksi_id: batch.id,
-            kode_batch: batch.kode_batch,
-            stok_tersedia: available,
-            jumlah_diminta: existing.jumlah_terjual,
-            kekurangan: existing.jumlah_terjual - available,
+            message: "batch_produksi_id wajib diisi",
           },
         ]
       );
     }
 
     const totalPenjualan = roundTo2(existing.jumlah_terjual * harga_satuan);
-    const hppPerUnit = extractHppPerUnitFromSnapshot(batch.snapshot_resep);
     const totalHppBahan = roundTo2(existing.jumlah_terjual * hppPerUnit);
 
     const updated = await completePendingPenjualanRow(
       id,
       {
-        batch_produksi_id: batch.id,
+        batch_produksi_id: resolvedBatchId,
         harga_satuan,
         total_penjualan: totalPenjualan,
         hpp_per_unit: hppPerUnit,

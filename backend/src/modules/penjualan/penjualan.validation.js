@@ -391,7 +391,10 @@ const updatePenjualanStatusBodySchema = z.object({
   status: z.enum(["selesai"], {
     error: "status hanya dapat diubah menjadi selesai",
   }),
-  batch_produksi_id: z.uuid("batch_produksi_id harus berupa UUID yang valid"),
+  batch_produksi_id: z
+    .uuid("batch_produksi_id harus berupa UUID yang valid")
+    .nullable()
+    .optional(),
   harga_satuan: createPositiveCurrencySchema("harga_satuan"),
 });
 
