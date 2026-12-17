@@ -33,7 +33,7 @@ router.post(
 );
 router.get(
   "/draft/master-options",
-  authenticateAdminOrTelegramDraft,
+  authenticateAdminOrTelegramDraftCreate,
   handleGetDraftMasterOptions
 );
 router.post("/draft", authenticateAdminOrTelegramDraftCreate, handleCreateDraft);

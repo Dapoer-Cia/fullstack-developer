@@ -209,6 +209,24 @@ describe("Telegram Bot Draft Integration (POST /api/v1/pembelian/draft)", () => 
     });
     assert.equal(listPembelian.status, 401);
 
+    const detailPembelian = await reqApi(
+      "/pembelian/11111111-1111-4111-8111-111111111111",
+      {
+        headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+      }
+    );
+    assert.equal(detailPembelian.status, 401);
+
+    const patchDraft = await reqApi(
+      "/pembelian/draft/11111111-1111-4111-8111-111111111111",
+      {
+        method: "PATCH",
+        headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+        body: { catatan: "test" },
+      }
+    );
+    assert.equal(patchDraft.status, 401);
+
     const listPenjualan = await reqApi("/penjualan", {
       headers: { "X-Bot-Key": TEST_BOT_API_KEY },
     });
@@ -227,6 +245,28 @@ describe("Telegram Bot Draft Integration (POST /api/v1/pembelian/draft)", () => 
       }
     );
     assert.equal(confirmDraft.status, 401);
+  });
+
+  it("10. GET /pembelian/draft/master-options menerima X-Bot-Key valid dan menolak key salah/kosong/tanpa auth", async () => {
+    const validRes = await reqApi("/pembelian/draft/master-options", {
+      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+    });
+    assert.equal(validRes.status, 200);
+    assert.equal(validRes.json.success, true);
+    assert.ok(validRes.json.data && typeof validRes.json.data === "object");
+
+    const wrongRes = await reqApi("/pembelian/draft/master-options", {
+      headers: { "X-Bot-Key": "wrong-bot-key-0000000000000000000" },
+    });
+    assert.equal(wrongRes.status, 401);
+
+    const emptyRes = await reqApi("/pembelian/draft/master-options", {
+      headers: { "X-Bot-Key": "" },
+    });
+    assert.equal(emptyRes.status, 401);
+
+    const noAuthRes = await reqApi("/pembelian/draft/master-options");
+    assert.equal(noAuthRes.status, 401);
   });
 
   it("9. Idempotency-Key mencegah duplikasi draft pada retry Telegram", async () => {
