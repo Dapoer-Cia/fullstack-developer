@@ -273,6 +273,41 @@ describe("Inline Order Status Completion (PATCH /api/v1/penjualan/:id/status)", 
     assert.equal(doubleRes.status, 409);
   });
 
+  it("1b. Admin dapat menyelesaikan pesanan online (public_web) tanpa batch selesai (batch_produksi_id: null) dan mencegah double submission", async () => {
+    const order = await createPublicOrderFixture("TanpaBatch", "Depok", 2);
+
+    const completeRes = await reqApi(`/penjualan/${order.id}/status`, {
+      method: "PATCH",
+      cookie: cookieHeader,
+      origin: frontendOrigin,
+      body: {
+        status: "selesai",
+        batch_produksi_id: null,
+        harga_satuan: 15000,
+      },
+    });
+    assert.equal(completeRes.status, 200);
+    const updated = completeRes.json.data.penjualan;
+    assert.equal(updated.status, "selesai");
+    assert.equal(updated.batch_produksi_id, null);
+    assert.equal(Number(updated.harga_satuan), 15000);
+    assert.equal(Number(updated.total_penjualan), 30000);
+    assert.equal(Number(updated.hpp_per_unit), 0);
+
+    // Double submission ditolak (409)
+    const doubleRes = await reqApi(`/penjualan/${order.id}/status`, {
+      method: "PATCH",
+      cookie: cookieHeader,
+      origin: frontendOrigin,
+      body: {
+        status: "selesai",
+        batch_produksi_id: null,
+        harga_satuan: 15000,
+      },
+    });
+    assert.equal(doubleRes.status, 409);
+  });
+
   it("2. Request tanpa autentikasi ditolak dengan 401", async () => {
     const order = await createPublicOrderFixture("TanpaAuth", "Bekasi", 2);
     const res = await reqApi(`/penjualan/${order.id}/status`, {
@@ -561,14 +596,14 @@ describe("Inline Order Status Completion (PATCH /api/v1/penjualan/:id/status)", 
       );
       await client.query("ROLLBACK TO SAVEPOINT sp_neg_cancel_total;");
 
-      // 6. Pesanan selesai tanpa batch produksi ditolak (SQLSTATE 23514)
+      // 6. Pesanan selesai non-publik tanpa batch produksi ditolak (SQLSTATE 23514)
       await client.query("SAVEPOINT sp_nobatch;");
       await assert.rejects(
         () =>
           client.query(
             `INSERT INTO catatan_penjualan
                (kode_transaksi, produk_id, batch_produksi_id, pengguna_admin_id, tanggal_penjualan, kanal_penjualan, nama_pelanggan, jumlah_terjual, harga_satuan, total_penjualan, status)
-             VALUES ($1, $2, NULL, $3, CURRENT_DATE, 'public_web', $4, 2, 15000, 30000, 'selesai');`,
+             VALUES ($1, $2, NULL, $3, CURRENT_DATE, 'whatsapp', $4, 2, 15000, 30000, 'selesai');`,
             [`${PREFIX}-C3-${Date.now()}`, activeProdukId, admin.id, `${PREFIX} C3`]
           ),
         (err) => err?.code === "23514"

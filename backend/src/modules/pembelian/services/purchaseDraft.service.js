@@ -144,8 +144,12 @@ export async function createPurchaseDraft({
       idempotencyKey
     );
     if (existingRow) {
+      const pembelian = existingRow.pembelian_terkonfirmasi_id
+        ? await findPurchaseByIdWithDetails(existingRow.pembelian_terkonfirmasi_id)
+        : undefined;
       return {
         draft: mapDraftRow(existingRow),
+        ...(pembelian ? { pembelian } : {}),
         replayed: true,
       };
     }
@@ -172,6 +176,51 @@ export async function createPurchaseDraft({
       });
 
   const evaluated = await matchAndEvaluatePurchaseItems(rawItems);
+
+  if (verifiedSource === "telegram") {
+    const clarificationErrors = [];
+    evaluated.items.forEach((item, index) => {
+      if (item.match_status !== "matched" || !item.bahan_baku_id) {
+        clarificationErrors.push({
+          field: `items.${index}.nama_bahan`,
+          nama_bahan: item.nama_bahan_input,
+          reason: "unmatched_material",
+          message: `Bahan baku "${item.nama_bahan_input}" belum terdaftar atau ambigu. Mohon klarifikasi nama bahan.`,
+        });
+      } else if (!item.unit_matched || !item.satuan_id) {
+        clarificationErrors.push({
+          field: `items.${index}.satuan`,
+          nama_bahan: item.nama_bahan,
+          satuan: item.satuan_input,
+          reason: "invalid_unit",
+          message: `Satuan "${item.satuan_input}" untuk "${item.nama_bahan}" tidak valid atau konversi belum tervalidasi. Mohon klarifikasi satuan.`,
+        });
+      } else if (!(item.jumlah > 0) || !(item.jumlah_dasar > 0)) {
+        clarificationErrors.push({
+          field: `items.${index}.jumlah`,
+          nama_bahan: item.nama_bahan,
+          reason: "invalid_quantity",
+          message: `Jumlah pembelian untuk "${item.nama_bahan}" harus lebih besar dari 0.`,
+        });
+      } else if (!(item.harga_satuan >= 0)) {
+        clarificationErrors.push({
+          field: `items.${index}.harga_satuan`,
+          nama_bahan: item.nama_bahan,
+          reason: "invalid_price",
+          message: `Harga satuan untuk "${item.nama_bahan}" tidak valid.`,
+        });
+      }
+    });
+
+    if (clarificationErrors.length > 0) {
+      throw createHttpError(
+        422,
+        "Data pembelian belum lengkap atau belum cocok dengan master bahan baku. Mohon klarifikasi melalui Telegram sebelum disimpan.",
+        clarificationErrors
+      );
+    }
+  }
+
   const kedaluwarsaPada = new Date(
     Date.now() + env.PURCHASE_DRAFT_TTL_MINUTES * 60 * 1000
   );
@@ -201,6 +250,18 @@ export async function createPurchaseDraft({
       kedaluwarsa_pada: kedaluwarsaPada,
     });
 
+    if (verifiedSource === "telegram") {
+      const confirmed = await confirmPurchaseDraft({
+        draftId: draft.id,
+        adminId,
+      });
+      return {
+        draft: confirmed.draft,
+        pembelian: confirmed.pembelian,
+        replayed: false,
+      };
+    }
+
     return {
       draft,
       replayed: false,
@@ -216,8 +277,12 @@ export async function createPurchaseDraft({
         idempotencyKey
       );
       if (existingRow) {
+        const pembelian = existingRow.pembelian_terkonfirmasi_id
+          ? await findPurchaseByIdWithDetails(existingRow.pembelian_terkonfirmasi_id)
+          : undefined;
         return {
           draft: mapDraftRow(existingRow),
+          ...(pembelian ? { pembelian } : {}),
           replayed: true,
         };
       }
@@ -241,8 +306,12 @@ export async function createVoicePurchaseDraft({
       idempotencyKey
     );
     if (existingRow) {
+      const pembelian = existingRow.pembelian_terkonfirmasi_id
+        ? await findPurchaseByIdWithDetails(existingRow.pembelian_terkonfirmasi_id)
+        : undefined;
       return {
         draft: mapDraftRow(existingRow),
+        ...(pembelian ? { pembelian } : {}),
         replayed: true,
       };
     }

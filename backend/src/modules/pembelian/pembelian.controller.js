@@ -54,7 +54,7 @@ export async function handleCreateDraft(req, res, next) {
       Boolean(req.isTelegramService)
     );
 
-    const { draft, replayed } = await createPurchaseDraft({
+    const { draft, pembelian, replayed } = await createPurchaseDraft({
       adminId: req.admin.id,
       verifiedSource,
       payload,
@@ -64,9 +64,17 @@ export async function handleCreateDraft(req, res, next) {
     return res.status(replayed ? 200 : 201).json({
       success: true,
       message: replayed
-        ? "Draft pembelian existing dikembalikan (idempotent)"
+        ? pembelian
+          ? "Pembelian existing dikembalikan (idempotent)"
+          : "Draft pembelian existing dikembalikan (idempotent)"
+        : pembelian
+        ? "Pembelian berhasil dicatat dan dikonfirmasi"
         : "Draft pembelian berhasil dibuat",
-      data: { draft, idempotent_replayed: replayed },
+      data: {
+        draft,
+        ...(pembelian ? { pembelian } : {}),
+        idempotent_replayed: replayed,
+      },
     });
   } catch (error) {
     return next(error);
@@ -112,7 +120,7 @@ export async function handleCreateVoiceDraft(req, res, next) {
       filename = rawFilename;
     }
 
-    const { draft, replayed } = await createVoicePurchaseDraft({
+    const { draft, pembelian, replayed } = await createVoicePurchaseDraft({
       adminId: req.admin.id,
       verifiedSource,
       audioBuffer,
@@ -130,9 +138,17 @@ export async function handleCreateVoiceDraft(req, res, next) {
     return res.status(replayed ? 200 : 201).json({
       success: true,
       message: replayed
-        ? "Draft pembelian suara existing dikembalikan (idempotent)"
+        ? pembelian
+          ? "Pembelian suara existing dikembalikan (idempotent)"
+          : "Draft pembelian suara existing dikembalikan (idempotent)"
+        : pembelian
+        ? "Pembelian dari rekaman suara berhasil dicatat dan dikonfirmasi"
         : "Draft pembelian dari rekaman suara berhasil dibuat",
-      data: { draft, idempotent_replayed: replayed },
+      data: {
+        draft,
+        ...(pembelian ? { pembelian } : {}),
+        idempotent_replayed: replayed,
+      },
     });
   } catch (error) {
     return next(error);

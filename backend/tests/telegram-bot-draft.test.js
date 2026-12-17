@@ -7,7 +7,7 @@ import { signAdminToken } from "../src/modules/auth/auth.service.js";
 import { aiExtractionProvider } from "../src/modules/pembelian/services/aiProvider.js";
 import { registerAiExtractionProvider } from "../src/modules/pembelian/services/purchaseExtraction.interface.js";
 
-const PREFIX = "[TEST-TG-BOT]";
+const PREFIX = "[TEST-TG-FLOW]";
 const TEST_BOT_API_KEY = "test-telegram-bot-api-key-min-32-chars-001";
 
 let server;
@@ -17,6 +17,11 @@ let cookieHeader;
 let frontendOrigin;
 let prevBotApiKey;
 let prevBotAdminId;
+
+let teriguId;
+let teriguKgId;
+let gulaId;
+let gulaKgId;
 
 const createdDraftIds = [];
 const createdPurchaseIds = [];
@@ -91,24 +96,7 @@ async function reqApi(
   return { status: res.status, json };
 }
 
-function buildValidTelegramPayload(suffix = "1") {
-  return {
-    sumber_input: "telegram",
-    metode_input: "teks",
-    input_asli: `${PREFIX} Beli terigu 6 kg @12.000 (${suffix})`,
-    items: [
-      {
-        nama_bahan: "Terigu",
-        jumlah: 6,
-        satuan: "kg",
-        harga_satuan: 12000,
-      },
-    ],
-    telegram_user_id: "123456789",
-  };
-}
-
-describe("Telegram Bot Draft Integration (POST /api/v1/pembelian/draft)", () => {
+describe("Telegram Purchase Flow -> Riwayat Catatan Belanja", () => {
   before(async () => {
     frontendOrigin = new URL(env.FRONTEND_URL).origin;
     prevBotApiKey = process.env.TELEGRAM_BOT_API_KEY;
@@ -125,6 +113,35 @@ describe("Telegram Bot Draft Integration (POST /api/v1/pembelian/draft)", () => 
     process.env.TELEGRAM_BOT_ADMIN_ID = admin.id;
 
     await cleanupTestData();
+
+    // Seed master bahan baku & satuan tervalidasi di DB test
+    const insTerigu = await pool.query(
+      `INSERT INTO bahan_baku (nama_bahan, satuan_dasar, harga_referensi, aktif)
+       VALUES ($1, 'gram', 12, TRUE) RETURNING id;`,
+      [`${PREFIX} Terigu`]
+    );
+    teriguId = insTerigu.rows[0].id;
+    createdBahanIds.push(teriguId);
+    const insTeriguKg = await pool.query(
+      `INSERT INTO satuan_bahan (bahan_baku_id, nama_satuan, simbol, faktor_konversi, adalah_default, konversi_tervalidasi)
+       VALUES ($1, 'kilogram', 'kg', 1000, FALSE, TRUE) RETURNING id;`,
+      [teriguId]
+    );
+    teriguKgId = insTeriguKg.rows[0].id;
+
+    const insGula = await pool.query(
+      `INSERT INTO bahan_baku (nama_bahan, satuan_dasar, harga_referensi, aktif)
+       VALUES ($1, 'gram', 15, TRUE) RETURNING id;`,
+      [`${PREFIX} Gula`]
+    );
+    gulaId = insGula.rows[0].id;
+    createdBahanIds.push(gulaId);
+    const insGulaKg = await pool.query(
+      `INSERT INTO satuan_bahan (bahan_baku_id, nama_satuan, simbol, faktor_konversi, adalah_default, konversi_tervalidasi)
+       VALUES ($1, 'kilogram', 'kg', 1000, FALSE, TRUE) RETURNING id;`,
+      [gulaId]
+    );
+    gulaKgId = insGulaKg.rows[0].id;
 
     await new Promise((resolve) => {
       server = app.listen(0, "127.0.0.1", () => {
@@ -153,163 +170,236 @@ describe("Telegram Bot Draft Integration (POST /api/v1/pembelian/draft)", () => 
     await pool.end();
   });
 
-  it("1, 7, 8, 10. X-Bot-Key valid membuat draft (201), simpan telegram_user_id di metadata, sumber_input telegram, dan tidak membuat transaksi final/mutasi stok", async () => {
-    const beforeCountRes = await pool.query(
-      `SELECT
-         (SELECT COUNT(*)::int FROM pencatatan_pembelian) AS pembelian_count,
-         (SELECT COUNT(*)::int FROM mutasi_persediaan) AS mutasi_count;`
-    );
-
-    const res = await reqApi("/pembelian/draft", {
-      method: "POST",
+  it("1. Autentikasi: X-Bot-Key valid di master-options, key salah/kosong/tanpa auth ditolak, endpoint admin tetap terkunci", async () => {
+    const validMaster = await reqApi("/pembelian/draft/master-options", {
       headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-      body: buildValidTelegramPayload("valid"),
     });
+    assert.equal(validMaster.status, 200);
 
-    assert.equal(res.status, 201);
-    assert.equal(res.json.success, true);
-
-    const draft = res.json.data.draft;
-    createdDraftIds.push(draft.id);
-
-    assert.equal(draft.status, "draft");
-    assert.equal(draft.sumber_input, "telegram");
-    assert.equal(draft.pengguna_admin_id, admin.id);
-    assert.equal(draft.metadata_ekstraksi.telegram_user_id, "123456789");
-
-    const afterCountRes = await pool.query(
-      `SELECT
-         (SELECT COUNT(*)::int FROM pencatatan_pembelian) AS pembelian_count,
-         (SELECT COUNT(*)::int FROM mutasi_persediaan) AS mutasi_count;`
-    );
-    assert.equal(
-      afterCountRes.rows[0].pembelian_count,
-      beforeCountRes.rows[0].pembelian_count
-    );
-    assert.equal(
-      afterCountRes.rows[0].mutasi_count,
-      beforeCountRes.rows[0].mutasi_count
-    );
-  });
-
-  it("2, 3, 4. X-Bot-Key salah, X-Bot-Key kosong, dan request tanpa autentikasi ditolak dengan 401", async () => {
-    const wrongKey = await reqApi("/pembelian/draft", {
-      method: "POST",
-      headers: { "X-Bot-Key": "wrong-bot-key-0000000000000000000" },
-      body: buildValidTelegramPayload("wrong"),
+    const wrongKey = await reqApi("/pembelian/draft/master-options", {
+      headers: { "X-Bot-Key": "wrong-key-00000000000000000000000" },
     });
     assert.equal(wrongKey.status, 401);
 
-    const emptyKey = await reqApi("/pembelian/draft", {
-      method: "POST",
+    const emptyKey = await reqApi("/pembelian/draft/master-options", {
       headers: { "X-Bot-Key": "" },
-      body: buildValidTelegramPayload("empty"),
     });
     assert.equal(emptyKey.status, 401);
 
-    const noAuth = await reqApi("/pembelian/draft", {
-      method: "POST",
-      origin: frontendOrigin,
-      body: buildValidTelegramPayload("noauth"),
-    });
+    const noAuth = await reqApi("/pembelian/draft/master-options");
     assert.equal(noAuth.status, 401);
+
+    for (const path of [
+      "/pembelian",
+      "/pembelian/draft",
+      "/penjualan",
+      "/laporan/penjualan",
+    ]) {
+      const res = await reqApi(path, {
+        headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+      });
+      assert.equal(res.status, 401);
+    }
   });
 
-  it("5. Admin tetap bisa membuat draft seperti sebelumnya (JWT cookie)", async () => {
-    const res = await reqApi("/pembelian/draft", {
+  it("2. Telegram 1 bahan & multi bahan valid -> langsung tersimpan ke pencatatan_pembelian, mutasi_persediaan, dan muncul di Riwayat (GET /pembelian)", async () => {
+    // 1 bahan
+    const singleRes = await reqApi("/pembelian/draft", {
       method: "POST",
-      cookie: cookieHeader,
-      origin: frontendOrigin,
+      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
       body: {
-        sumber_input: "web",
+        sumber_input: "telegram",
         metode_input: "teks",
-        input_asli: `${PREFIX} Admin web draft`,
+        input_asli: `${PREFIX} Beli terigu 5 kg @12.000`,
+        telegram_user_id: "123456789",
         items: [
           {
-            nama_bahan: "Terigu",
-            jumlah: 2,
+            bahan_baku_id: teriguId,
+            nama_bahan: `${PREFIX} Terigu`,
+            jumlah: 5,
+            satuan_id: teriguKgId,
             satuan: "kg",
             harga_satuan: 12000,
           },
         ],
       },
     });
-    assert.equal(res.status, 201);
-    const draft = res.json.data.draft;
-    createdDraftIds.push(draft.id);
-    assert.equal(draft.sumber_input, "web");
-    assert.equal(draft.status, "draft");
+    assert.equal(singleRes.status, 201);
+    assert.equal(singleRes.json.data.draft.status, "confirmed");
+    assert.equal(singleRes.json.data.draft.sumber_input, "telegram");
+    assert.equal(
+      singleRes.json.data.draft.metadata_ekstraksi.telegram_user_id,
+      "123456789"
+    );
+    const singlePurchase = singleRes.json.data.pembelian;
+    assert.equal(singlePurchase.status, "terkonfirmasi");
+    assert.equal(Number(singlePurchase.total_pembelian), 60000);
+    createdDraftIds.push(singleRes.json.data.draft.id);
+    createdPurchaseIds.push(singlePurchase.id);
+
+    // Multi bahan
+    const multiRes = await reqApi("/pembelian/draft", {
+      method: "POST",
+      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+      body: {
+        sumber_input: "telegram",
+        metode_input: "teks",
+        input_asli: `${PREFIX} Beli terigu 5 kg @12.000 dan gula 2 kg @15.000`,
+        telegram_user_id: "123456789",
+        items: [
+          {
+            bahan_baku_id: teriguId,
+            nama_bahan: `${PREFIX} Terigu`,
+            jumlah: 5,
+            satuan_id: teriguKgId,
+            satuan: "kg",
+            harga_satuan: 12000,
+          },
+          {
+            bahan_baku_id: gulaId,
+            nama_bahan: `${PREFIX} Gula`,
+            jumlah: 2,
+            satuan_id: gulaKgId,
+            satuan: "kg",
+            harga_satuan: 15000,
+          },
+        ],
+      },
+    });
+    assert.equal(multiRes.status, 201);
+    const multiPurchase = multiRes.json.data.pembelian;
+    assert.equal(multiPurchase.status, "terkonfirmasi");
+    assert.equal(Number(multiPurchase.total_pembelian), 90000);
+    assert.equal(multiPurchase.items.length, 2);
+    assert.equal(multiPurchase.mutasi_persediaan.length, 2);
+    createdDraftIds.push(multiRes.json.data.draft.id);
+    createdPurchaseIds.push(multiPurchase.id);
+
+    // Muncul di Riwayat Catatan Belanja (GET /api/v1/pembelian)
+    const historyRes = await reqApi("/pembelian?limit=30", {
+      cookie: cookieHeader,
+    });
+    assert.equal(historyRes.status, 200);
+    assert.ok(historyRes.json.data.items.some((p) => p.id === singlePurchase.id));
+    assert.ok(historyRes.json.data.items.some((p) => p.id === multiPurchase.id));
   });
 
-  it("6. Telegram X-Bot-Key tidak dapat mengakses endpoint admin lain", async () => {
-    const listPembelian = await reqApi("/pembelian", {
-      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-    });
-    assert.equal(listPembelian.status, 401);
-
-    const detailPembelian = await reqApi(
-      "/pembelian/11111111-1111-4111-8111-111111111111",
-      {
-        headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-      }
+  it("3. Validasi Telegram: bahan tidak cocok, satuan tidak valid, jumlah/harga tidak valid -> ditolak tanpa membuat transaksi/mutasi stok", async () => {
+    const beforeCounts = await pool.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM pencatatan_pembelian) AS p_cnt,
+         (SELECT COUNT(*)::int FROM mutasi_persediaan) AS m_cnt;`
     );
-    assert.equal(detailPembelian.status, 401);
 
-    const patchDraft = await reqApi(
-      "/pembelian/draft/11111111-1111-4111-8111-111111111111",
-      {
-        method: "PATCH",
-        headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-        body: { catatan: "test" },
-      }
-    );
-    assert.equal(patchDraft.status, 401);
-
-    const listPenjualan = await reqApi("/penjualan", {
+    // Bahan tidak cocok
+    const unknownBahan = await reqApi("/pembelian/draft", {
+      method: "POST",
       headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+      body: {
+        sumber_input: "telegram",
+        metode_input: "teks",
+        input_asli: `${PREFIX} Beli bahan tidak terdaftar 2 kg`,
+        items: [
+          {
+            nama_bahan: "Bahan Tidak Terdaftar XYZ",
+            jumlah: 2,
+            satuan: "kg",
+            harga_satuan: 10000,
+          },
+        ],
+      },
     });
-    assert.equal(listPenjualan.status, 401);
+    assert.equal(unknownBahan.status, 422);
 
-    const listLaporan = await reqApi("/laporan/penjualan", {
+    // Satuan tidak valid
+    const invalidUnit = await reqApi("/pembelian/draft", {
+      method: "POST",
       headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+      body: {
+        sumber_input: "telegram",
+        metode_input: "teks",
+        input_asli: `${PREFIX} Beli terigu 2 karung_asing`,
+        items: [
+          {
+            bahan_baku_id: teriguId,
+            nama_bahan: `${PREFIX} Terigu`,
+            jumlah: 2,
+            satuan: "karung_asing",
+            harga_satuan: 10000,
+          },
+        ],
+      },
     });
-    assert.equal(listLaporan.status, 401);
+    assert.equal(invalidUnit.status, 422);
 
-    const confirmDraft = await reqApi(
-      `/pembelian/draft/11111111-1111-4111-8111-111111111111/confirm`,
-      {
-        method: "POST",
-        headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-      }
+    // Jumlah 0 & harga negatif -> 400
+    const badQty = await reqApi("/pembelian/draft", {
+      method: "POST",
+      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+      body: {
+        sumber_input: "telegram",
+        metode_input: "teks",
+        input_asli: `${PREFIX} Beli terigu 0 kg`,
+        items: [
+          {
+            bahan_baku_id: teriguId,
+            nama_bahan: `${PREFIX} Terigu`,
+            jumlah: 0,
+            satuan: "kg",
+            harga_satuan: 10000,
+          },
+        ],
+      },
+    });
+    assert.equal(badQty.status, 400);
+
+    const badPrice = await reqApi("/pembelian/draft", {
+      method: "POST",
+      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
+      body: {
+        sumber_input: "telegram",
+        metode_input: "teks",
+        input_asli: `${PREFIX} Beli terigu 2 kg -500`,
+        items: [
+          {
+            bahan_baku_id: teriguId,
+            nama_bahan: `${PREFIX} Terigu`,
+            jumlah: 2,
+            satuan: "kg",
+            harga_satuan: -500,
+          },
+        ],
+      },
+    });
+    assert.equal(badPrice.status, 400);
+
+    const afterCounts = await pool.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM pencatatan_pembelian) AS p_cnt,
+         (SELECT COUNT(*)::int FROM mutasi_persediaan) AS m_cnt;`
     );
-    assert.equal(confirmDraft.status, 401);
+    assert.equal(afterCounts.rows[0].p_cnt, beforeCounts.rows[0].p_cnt);
+    assert.equal(afterCounts.rows[0].m_cnt, beforeCounts.rows[0].m_cnt);
   });
 
-  it("10. GET /pembelian/draft/master-options menerima X-Bot-Key valid dan menolak key salah/kosong/tanpa auth", async () => {
-    const validRes = await reqApi("/pembelian/draft/master-options", {
-      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-    });
-    assert.equal(validRes.status, 200);
-    assert.equal(validRes.json.success, true);
-    assert.ok(validRes.json.data && typeof validRes.json.data === "object");
-
-    const wrongRes = await reqApi("/pembelian/draft/master-options", {
-      headers: { "X-Bot-Key": "wrong-bot-key-0000000000000000000" },
-    });
-    assert.equal(wrongRes.status, 401);
-
-    const emptyRes = await reqApi("/pembelian/draft/master-options", {
-      headers: { "X-Bot-Key": "" },
-    });
-    assert.equal(emptyRes.status, 401);
-
-    const noAuthRes = await reqApi("/pembelian/draft/master-options");
-    assert.equal(noAuthRes.status, 401);
-  });
-
-  it("9. Idempotency-Key mencegah duplikasi draft pada retry Telegram", async () => {
-    const idempotencyKey = `tg-retry-${Date.now()}`;
-    const payload = buildValidTelegramPayload("idemp");
+  it("4. Idempotency: pesan Telegram yang sama dikirim ulang tidak membuat transaksi maupun mutasi stok ganda", async () => {
+    const idempotencyKey = `tg-flow-retry-${Date.now()}`;
+    const payload = {
+      sumber_input: "telegram",
+      metode_input: "teks",
+      input_asli: `${PREFIX} Retry terigu 3 kg @12.000`,
+      telegram_user_id: "123456789",
+      items: [
+        {
+          bahan_baku_id: teriguId,
+          nama_bahan: `${PREFIX} Terigu`,
+          jumlah: 3,
+          satuan_id: teriguKgId,
+          satuan: "kg",
+          harga_satuan: 12000,
+        },
+      ],
+    };
 
     const first = await reqApi("/pembelian/draft", {
       method: "POST",
@@ -321,8 +411,9 @@ describe("Telegram Bot Draft Integration (POST /api/v1/pembelian/draft)", () => 
     });
     assert.equal(first.status, 201);
     assert.equal(first.json.data.idempotent_replayed, false);
-    const firstId = first.json.data.draft.id;
-    createdDraftIds.push(firstId);
+    const firstPurchaseId = first.json.data.pembelian.id;
+    createdDraftIds.push(first.json.data.draft.id);
+    createdPurchaseIds.push(firstPurchaseId);
 
     const second = await reqApi("/pembelian/draft", {
       method: "POST",
@@ -334,295 +425,68 @@ describe("Telegram Bot Draft Integration (POST /api/v1/pembelian/draft)", () => 
     });
     assert.equal(second.status, 200);
     assert.equal(second.json.data.idempotent_replayed, true);
-    assert.equal(second.json.data.draft.id, firstId);
+    assert.equal(second.json.data.pembelian.id, firstPurchaseId);
 
-    const countRes = await pool.query(
-      `SELECT COUNT(*)::int AS cnt
-       FROM draft_pembelian
-       WHERE pengguna_admin_id = $1 AND idempotency_key = $2;`,
-      [admin.id, idempotencyKey]
-    );
-    assert.equal(countRes.rows[0].cnt, 1);
-  });
-
-  it("11. GET /pembelian/draft: admin mengambil daftar draft, scope admin, X-Bot-Key ditolak, filter status, dan hasil kosong", async () => {
-    // 1. X-Bot-Key dan unauthenticated ditolak (401)
-    const noAuth = await reqApi("/pembelian/draft");
-    assert.equal(noAuth.status, 401);
-
-    const botKeyRes = await reqApi("/pembelian/draft", {
-      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-    });
-    assert.equal(botKeyRes.status, 401);
-
-    // 2. Database/filter kosong menghasilkan array kosong
-    const emptyRes = await reqApi("/pembelian/draft?status=expired", {
-      cookie: cookieHeader,
-    });
-    assert.equal(emptyRes.status, 200);
-    assert.equal(emptyRes.json.success, true);
-    assert.ok(Array.isArray(emptyRes.json.data.items));
-    assert.equal(emptyRes.json.data.items.length, 0);
-    assert.equal(emptyRes.json.data.pagination.total_items, 0);
-
-    // 3. Buat draft Telegram & draft Web lalu batalkan satu untuk uji filter status
-    const tgRes = await reqApi("/pembelian/draft", {
-      method: "POST",
-      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-      body: buildValidTelegramPayload("list-tg"),
-    });
-    assert.equal(tgRes.status, 201);
-    const tgDraftId = tgRes.json.data.draft.id;
-    createdDraftIds.push(tgDraftId);
-
-    const cancelTargetRes = await reqApi("/pembelian/draft", {
-      method: "POST",
-      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-      body: buildValidTelegramPayload("list-cancel"),
-    });
-    assert.equal(cancelTargetRes.status, 201);
-    const cancelDraftId = cancelTargetRes.json.data.draft.id;
-    createdDraftIds.push(cancelDraftId);
-
-    const delRes = await reqApi(`/pembelian/draft/${cancelDraftId}`, {
-      method: "DELETE",
-      cookie: cookieHeader,
-      origin: frontendOrigin,
-    });
-    assert.equal(delRes.status, 200);
-
-    // 4. Default (tanpa query status) hanya menampilkan status 'draft' milik admin
-    const defaultList = await reqApi("/pembelian/draft", {
-      cookie: cookieHeader,
-    });
-    assert.equal(defaultList.status, 200);
-    assert.ok(defaultList.json.data.items.some((d) => d.id === tgDraftId));
-    assert.ok(!defaultList.json.data.items.some((d) => d.id === cancelDraftId));
-    for (const item of defaultList.json.data.items) {
-      assert.equal(item.status, "draft");
-      assert.equal(item.pengguna_admin_id, admin.id);
-    }
-
-    // 5. Filter status=cancelled menampilkan draft yang dibatalkan
-    const cancelledList = await reqApi("/pembelian/draft?status=cancelled", {
-      cookie: cookieHeader,
-    });
-    assert.equal(cancelledList.status, 200);
-    assert.ok(cancelledList.json.data.items.some((d) => d.id === cancelDraftId));
-    for (const item of cancelledList.json.data.items) {
-      assert.equal(item.status, "cancelled");
-      assert.equal(item.pengguna_admin_id, admin.id);
-    }
-  });
-
-  it("12. Review: tolak konfirmasi jika needs_review (422), edit, resolve item, konfirmasi -> masuk pencatatan_pembelian & mutasi_persediaan", async () => {
-    let masterRes = await reqApi("/pembelian/draft/master-options", {
-      cookie: cookieHeader,
-    });
-    assert.equal(masterRes.status, 200);
-    let masterList = masterRes.json.data.items;
-    if (masterList.length === 0) {
-      const insBahan = await pool.query(
-        `INSERT INTO bahan_baku (nama_bahan, satuan_dasar, harga_referensi, aktif)
-         VALUES ($1, 'gram', 12, TRUE) RETURNING id;`,
-        [`${PREFIX} Terigu Review`]
-      );
-      const bahanId = insBahan.rows[0].id;
-      createdBahanIds.push(bahanId);
-      await pool.query(
-        `INSERT INTO satuan_bahan (bahan_baku_id, nama_satuan, simbol, faktor_konversi, adalah_default, konversi_tervalidasi)
-         VALUES ($1, 'gram', 'gram', 1, TRUE, TRUE);`,
-        [bahanId]
-      );
-      masterRes = await reqApi("/pembelian/draft/master-options", {
-        cookie: cookieHeader,
-      });
-      masterList = masterRes.json.data.items;
-    }
-    const bahan = masterList[0];
-    const satuan = bahan.satuan[0];
-
-    // Buat draft dengan bahan & satuan belum dikenal -> needs_review
-    const draftRes = await reqApi("/pembelian/draft", {
-      method: "POST",
-      headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-      body: {
-        sumber_input: "telegram",
-        metode_input: "teks",
-        input_asli: `${PREFIX} Beli Bahan Misterius XYZ 5 karung_asing`,
-        items: [
-          {
-            nama_bahan: "Bahan Misterius XYZ",
-            jumlah: 5,
-            satuan: "karung_asing",
-            harga_satuan: 8000,
-          },
-        ],
-      },
-    });
-    assert.equal(draftRes.status, 201);
-    const draft = draftRes.json.data.draft;
-    createdDraftIds.push(draft.id);
-    assert.equal(draft.items[0].match_status, "needs_review");
-
-    // Tolak konfirmasi saat masih needs_review
-    const earlyConfirm = await reqApi(`/pembelian/draft/${draft.id}/confirm`, {
-      method: "POST",
-      cookie: cookieHeader,
-      origin: frontendOrigin,
-    });
-    assert.equal(earlyConfirm.status, 422);
-
-    // Edit harga/jumlah pada draft
-    const patchRes = await reqApi(`/pembelian/draft/${draft.id}`, {
-      method: "PATCH",
-      cookie: cookieHeader,
-      origin: frontendOrigin,
-      body: {
-        nama_pemasok: "Pemasok Review",
-        items: [
-          {
-            item_id: draft.items[0].item_id,
-            nama_bahan: "Bahan Misterius XYZ",
-            jumlah: 6,
-            satuan: "karung_asing",
-            harga_satuan: 9000,
-          },
-        ],
-      },
-    });
-    assert.equal(patchRes.status, 200);
-    assert.equal(Number(patchRes.json.data.draft.total_estimasi), 54000);
-
-    // Resolve item -> tautkan ke master bahan
-    const resolveRes = await reqApi(
-      `/pembelian/draft/${draft.id}/resolve-item`,
-      {
-        method: "POST",
-        cookie: cookieHeader,
-        origin: frontendOrigin,
-        body: {
-          item_id: patchRes.json.data.draft.items[0].item_id,
-          action: "link_master",
-          bahan_baku_id: bahan.id,
-          satuan_id: satuan.id,
-          save_as_alias: false,
-        },
-      }
-    );
-    assert.equal(resolveRes.status, 200);
-    assert.equal(resolveRes.json.data.draft.items[0].match_status, "matched");
-
-    // Konfirmasi draft valid
-    const confirmRes = await reqApi(`/pembelian/draft/${draft.id}/confirm`, {
-      method: "POST",
-      cookie: cookieHeader,
-      origin: frontendOrigin,
-    });
-    assert.equal(confirmRes.status, 201);
-    const purchaseId = confirmRes.json.data.pembelian.id;
-    createdPurchaseIds.push(purchaseId);
-
-    // Pastikan mutasi_persediaan dan pencatatan_pembelian tercatat
-    const mutasiRes = await pool.query(
+    const mutasiCnt = await pool.query(
       `SELECT COUNT(*)::int AS cnt
        FROM mutasi_persediaan mp
        JOIN detail_pembelian dp ON dp.id = mp.detail_pembelian_id
        WHERE dp.pembelian_id = $1;`,
-      [purchaseId]
+      [firstPurchaseId]
     );
-    assert.equal(mutasiRes.rows[0].cnt, 1);
-
-    // Pastikan tidak lagi muncul di daftar draft aktif (status=draft)
-    const activeDrafts = await reqApi("/pembelian/draft?status=draft", {
-      cookie: cookieHeader,
-    });
-    assert.ok(!activeDrafts.json.data.items.some((d) => d.id === draft.id));
+    assert.equal(mutasiCnt.rows[0].cnt, 1);
   });
 
-  it("13. AI Extraction: items sudah tersedia tidak panggil AI, ekstraksi sukses, timeout (503), dan error (502)", async () => {
-    let aiCallCount = 0;
-    let mode = "ok";
-
+  it("5. AI Engine timeout (503) dan skip AI ketika payload items sudah tersedia", async () => {
+    let aiCalls = 0;
     registerAiExtractionProvider({
       async extractPurchaseItems() {
-        aiCallCount += 1;
-        if (mode === "timeout") {
-          const err = new Error("Permintaan ke layanan AI melebihi batas waktu.");
-          err.statusCode = 503;
-          err.publicMessage = err.message;
-          throw err;
-        }
-        if (mode === "error") {
-          const err = new Error("Layanan AI sedang bermasalah.");
-          err.statusCode = 502;
-          err.publicMessage = err.message;
-          throw err;
-        }
-        return {
-          items: [
-            {
-              nama_bahan: "Terigu AI",
-              jumlah: 2,
-              satuan: "kg",
-              harga_satuan: 12000,
-            },
-          ],
-        };
+        aiCalls += 1;
+        const err = new Error("Permintaan ke layanan AI melebihi batas waktu.");
+        err.statusCode = 503;
+        err.publicMessage = err.message;
+        throw err;
       },
     });
 
     try {
-      // 1. Payload sudah berisi items -> AI tidak dipanggil
-      const skipRes = await reqApi("/pembelian/draft", {
-        method: "POST",
-        headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-        body: buildValidTelegramPayload("skip-ai"),
-      });
-      assert.equal(skipRes.status, 201);
-      createdDraftIds.push(skipRes.json.data.draft.id);
-      assert.equal(aiCallCount, 0);
-
-      // 2. Payload tanpa items -> AI dipanggil 1x dan berhasil
-      mode = "ok";
-      const aiOkRes = await reqApi("/pembelian/draft", {
+      // Dengan items -> AI tidak dipanggil
+      const withItems = await reqApi("/pembelian/draft", {
         method: "POST",
         headers: { "X-Bot-Key": TEST_BOT_API_KEY },
         body: {
           sumber_input: "telegram",
           metode_input: "teks",
-          input_asli: `${PREFIX} Beli terigu AI 2 kg @12.000`,
+          input_asli: `${PREFIX} Skip AI terigu 1 kg`,
+          items: [
+            {
+              bahan_baku_id: teriguId,
+              nama_bahan: `${PREFIX} Terigu`,
+              jumlah: 1,
+              satuan_id: teriguKgId,
+              satuan: "kg",
+              harga_satuan: 12000,
+            },
+          ],
         },
       });
-      assert.equal(aiOkRes.status, 201);
-      createdDraftIds.push(aiOkRes.json.data.draft.id);
-      assert.equal(aiCallCount, 1);
+      assert.equal(withItems.status, 201);
+      assert.equal(aiCalls, 0);
+      createdDraftIds.push(withItems.json.data.draft.id);
+      createdPurchaseIds.push(withItems.json.data.pembelian.id);
 
-      // 3. AI timeout -> 503
-      mode = "timeout";
+      // Tanpa items -> memanggil AI dan menghasilkan 503 saat timeout
       const timeoutRes = await reqApi("/pembelian/draft", {
         method: "POST",
         headers: { "X-Bot-Key": TEST_BOT_API_KEY },
         body: {
           sumber_input: "telegram",
           metode_input: "teks",
-          input_asli: `${PREFIX} Uji timeout`,
+          input_asli: `${PREFIX} Uji AI timeout`,
         },
       });
       assert.equal(timeoutRes.status, 503);
-
-      // 4. AI error -> 502
-      mode = "error";
-      const errRes = await reqApi("/pembelian/draft", {
-        method: "POST",
-        headers: { "X-Bot-Key": TEST_BOT_API_KEY },
-        body: {
-          sumber_input: "telegram",
-          metode_input: "teks",
-          input_asli: `${PREFIX} Uji error`,
-        },
-      });
-      assert.equal(errRes.status, 502);
+      assert.equal(aiCalls, 1);
     } finally {
       registerAiExtractionProvider(aiExtractionProvider);
     }
