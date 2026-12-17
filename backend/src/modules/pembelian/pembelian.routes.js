@@ -2,6 +2,7 @@ import express, { Router } from "express";
 import {
   authenticateAdmin,
   authenticateAdminOrTelegramDraft,
+  authenticateAdminOrTelegramDraftCreate,
 } from "../../middlewares/authMiddleware.js";
 import {
   handleCancelDraft,
@@ -35,7 +36,7 @@ router.get(
   authenticateAdminOrTelegramDraft,
   handleGetDraftMasterOptions
 );
-router.post("/draft", authenticateAdminOrTelegramDraft, handleCreateDraft);
+router.post("/draft", authenticateAdminOrTelegramDraftCreate, handleCreateDraft);
 router.post(
   "/draft/:id/resolve-item",
   authenticateAdminOrTelegramDraft,

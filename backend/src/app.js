@@ -72,6 +72,7 @@ app.use((req, res, next) => {
   const hasTelegramSecretHeader = Boolean(
     req.get("x-telegram-bot-api-secret-token")
   );
+  const hasBotKeyHeader = req.get("x-bot-key") !== undefined;
 
   // Separate Vercel frontend/backend projects are cross-site (*.vercel.app is on the Public Suffix List).
   // In production/Vercel/SameSite=None mode, requests with an Origin strictly matching allowedOrigins are permitted.
@@ -96,9 +97,9 @@ app.use((req, res, next) => {
     return next();
   }
 
-  // Non-browser service-to-service requests (Bearer token or Telegram service header)
+  // Non-browser service-to-service requests (Bearer token, Telegram webhook secret, or X-Bot-Key)
   // without cookies/browser Origin proceed to route-level authentication middleware.
-  if (!hasCookie && (hasBearer || hasTelegramSecretHeader)) {
+  if (!hasCookie && (hasBearer || hasTelegramSecretHeader || hasBotKeyHeader)) {
     return next();
   }
 

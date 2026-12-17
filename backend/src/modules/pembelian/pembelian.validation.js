@@ -121,6 +121,21 @@ const createDraftBodySchema = z.object({
   nama_pemasok: z.string().trim().max(150).nullable().optional(),
   metode_pembayaran: z.string().trim().max(50).nullable().optional(),
   catatan: z.string().trim().max(2000).nullable().optional(),
+  telegram_user_id: z
+    .union([z.string(), z.number()])
+    .transform((val, ctx) => {
+      const str = typeof val === "number" ? String(val) : val.trim();
+      if (!str || str.length > 64) {
+        ctx.addIssue({
+          code: "custom",
+          message: "telegram_user_id harus berupa string 1-64 karakter",
+        });
+        return z.NEVER;
+      }
+      return str;
+    })
+    .nullable()
+    .optional(),
   items: z
     .array(draftItemInputSchema)
     .min(1, "Daftar items minimal terdiri dari 1 item")
