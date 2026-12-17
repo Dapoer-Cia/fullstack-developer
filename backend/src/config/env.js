@@ -136,6 +136,9 @@ const envSchema = z
     TELEGRAM_WEBHOOK_SECRET: optionalNonEmptyString(
       z.string().min(16, "TELEGRAM_WEBHOOK_SECRET must be at least 16 characters")
     ),
+    TELEGRAM_BOT_API_KEY: optionalNonEmptyString(
+      z.string().min(16, "TELEGRAM_BOT_API_KEY must be at least 16 characters")
+    ),
     TELEGRAM_BOT_ADMIN_ID: optionalNonEmptyString(
       z.uuid("TELEGRAM_BOT_ADMIN_ID must be a valid UUID")
     ),

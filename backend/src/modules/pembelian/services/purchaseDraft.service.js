@@ -192,6 +192,9 @@ export async function createPurchaseDraft({
       total_estimasi: evaluated.total_estimasi,
       metadata_ekstraksi: {
         extraction_mode: payload.items ? "structured_input" : "ai_provider",
+        ...(verifiedSource === "telegram" && payload.telegram_user_id
+          ? { telegram_user_id: payload.telegram_user_id }
+          : {}),
         summary: evaluated.summary,
       },
       kedaluwarsa_pada: kedaluwarsaPada,
