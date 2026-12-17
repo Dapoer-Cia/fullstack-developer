@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { useAdminSession } from "../AdminSessionContext";
 import DashboardSidebar from "../DashboardSidebar";
+import ProfileAvatar from "../ProfileAvatar";
 
 const STREAMLIT_URL = "https://dashboard-dapoercia.streamlit.app/";
 const STREAMLIT_EMBED_URL = `${STREAMLIT_URL}?embed=true&embed_options=light_theme`;
@@ -24,14 +24,7 @@ export default function StreamlitDashboardPage() {
             <p>Selamat datang di Dapoer Cia</p>
           </div>
           <div className="dc-dash__actions">
-            <span className="dc-record__avatar">
-              <Image
-                src="/images/ibu-eka-card.png"
-                alt={`Foto ${ownerName}`}
-                fill
-                sizes="40px"
-              />
-            </span>
+            <ProfileAvatar ownerName={ownerName} />
             <span className="dc-record__owner">
               <strong>{ownerName}</strong>
               <small>Pemilik</small>

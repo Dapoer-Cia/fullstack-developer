@@ -1,8 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import {
   batchApi,
   formatApiError,
@@ -16,6 +14,7 @@ import {
 } from "@/lib/api";
 import { useAdminSession } from "../AdminSessionContext";
 import DashboardSidebar from "../DashboardSidebar";
+import ProfileAvatar from "../ProfileAvatar";
 
 function Icon({ name, size = 17 }) {
   const paths = {
@@ -228,7 +227,7 @@ export default function PesananPage() {
       <main className="dc-dash__main dc-record dc-orders">
         <header className="dc-dash__topbar">
           <div className="dc-dash__greeting"><h1>Halo, {ownerName}!</h1><p>Selamat datang di Dapoer Cia</p></div>
-          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt={`Foto ${ownerName}`} fill sizes="40px" /></span><span className="dc-record__owner"><strong>{ownerName}</strong><small>Pemilik</small></span></div>
+          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><ProfileAvatar ownerName={ownerName} /><span className="dc-record__owner"><strong>{ownerName}</strong><small>Pemilik</small></span></div>
         </header>
 
         <div className="dc-dash__page-head dc-record__page-head dc-orders__heading">
@@ -364,40 +363,44 @@ export default function PesananPage() {
                             {formatShortIndonesianDate(order.tanggal_penjualan)}
                           </small>
                         </td>
-                        <td>{channelOrLocation}</td>
+                        <td title={channelOrLocation} className="dc-orders__channel">
+                          {channelOrLocation}
+                        </td>
                         <td>
                           {order.jumlah_terjual}{" "}
                           {order.satuan_produk || "bungkus"}
                         </td>
                         <td>
-                          {order.status === "dibatalkan" ? (
-                            <span className="dc-orders__status dc-orders__status--pending">
+                          {isPending ? (
+                            <div
+                              className="dc-orders__switch"
+                              role="group"
+                              aria-label={`Ubah status pesanan ${order.kode_transaksi}`}
+                            >
+                              <span className="dc-orders__switch-opt is-pending">
+                                Belum
+                              </span>
+                              <button
+                                type="button"
+                                className="dc-orders__switch-btn"
+                                disabled={statusBusyId === order.id}
+                                onClick={() =>
+                                  handleStatusSelectChange(order, "selesai")
+                                }
+                              >
+                                {statusBusyId === order.id
+                                  ? "..."
+                                  : "Selesai"}
+                              </button>
+                            </div>
+                          ) : (
+                            <span
+                              className={`dc-orders__status dc-orders__status--${
+                                isDone ? "done" : "cancelled"
+                              }`}
+                            >
                               {statusLabel}
                             </span>
-                          ) : (
-                            <select
-                              aria-label={`Ubah status pesanan ${order.kode_transaksi}`}
-                              className={`dc-orders__status dc-orders__status--${
-                                isDone ? "done" : "pending"
-                              } dc-orders__status-select`}
-                              value={order.status}
-                              disabled={
-                                isDone || statusBusyId === order.id
-                              }
-                              onChange={(event) =>
-                                handleStatusSelectChange(
-                                  order,
-                                  event.target.value
-                                )
-                              }
-                            >
-                              <option value="menunggu_konfirmasi">
-                                {statusBusyId === order.id
-                                  ? "Memproses..."
-                                  : "Belum diproses"}
-                              </option>
-                              <option value="selesai">Selesai</option>
-                            </select>
                           )}
                         </td>
                         <td className="dc-orders__total">

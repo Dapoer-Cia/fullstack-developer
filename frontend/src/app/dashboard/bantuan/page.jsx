@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import DashboardSidebar from "../DashboardSidebar";
 import NavIcon from "../NavIcon";
+import ProfileAvatar from "../ProfileAvatar";
 
 export const metadata = { title: "Bantuan — Dapoer Cia" };
 
@@ -9,7 +9,7 @@ function Sidebar() {
   return <DashboardSidebar active="bantuan" />;
 }
 
-function Header() { return <header className="dc-dash__topbar"><div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div><div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><NavIcon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt="Foto Eka Cia" fill sizes="40px" /></span><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div></header>; }
+function Header() { return <header className="dc-dash__topbar"><div className="dc-dash__greeting"><h1>Halo, Eka Cia!</h1><p>Selamat datang di Dapoer Cia</p></div><div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><NavIcon name="bell" size={18} /></button><ProfileAvatar ownerName="Eka Cia" /><span className="dc-record__owner"><strong>Eka Cia</strong><small>Pemilik</small></span></div></header>; }
 
 const faqs = [
   ["Kenapa estimasi 60 pouch diberi peringatan?", "Jumlah di atas 50 pouch memakai ekstrapolasi. Periksa lagi takaran dan biaya sebelum produksi."],

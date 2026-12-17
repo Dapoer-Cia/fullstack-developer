@@ -15,6 +15,7 @@ import {
 } from "@/lib/api";
 import { useAdminSession } from "./AdminSessionContext";
 import DashboardSidebar from "./DashboardSidebar";
+import ProfileAvatar from "./ProfileAvatar";
 
 function IconBase({ children, size = 18 }) {
   return (
@@ -171,14 +172,7 @@ export default function DashboardHomeClient() {
             >
               <IconBase size={18}>{ICONS.bell}</IconBase>
             </button>
-            <span className="dc-record__avatar">
-              <Image
-                src="/images/ibu-eka-card.png"
-                alt={`Foto ${ownerName}`}
-                fill
-                sizes="40px"
-              />
-            </span>
+            <ProfileAvatar ownerName={ownerName} />
             <span className="dc-record__owner">
               <strong>{ownerName}</strong>
               <small>Pemilik</small>
@@ -289,15 +283,6 @@ export default function DashboardHomeClient() {
                     {(latestEstimasi.nama_produk || "").toLowerCase()}
                   </span>
                 </p>
-                <div className="dc-dash__meta-row">
-                  <span className="dc-dash__meta">
-                    {latestEstimasi.nama_produk || "Produk"} (Resep v
-                    {latestEstimasi.resep_versi || 1})
-                  </span>
-                  <span className="dc-dash__meta dc-dash__meta--gray">
-                    Status: {latestEstimasi.status}
-                  </span>
-                </div>
                 <p className="dc-dash__card-text">
                   Biaya bahan{" "}
                   <strong>

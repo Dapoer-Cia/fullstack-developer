@@ -4304,9 +4304,12 @@ body {
 }
 
 .dc-record__estimator {
-  grid-template-columns: minmax(220px, 0.9fr) minmax(530px, 2fr) minmax(250px, 1fr);
-  gap: 24px;
-  min-height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px 28px;
+  min-height: 92px;
   padding: 20px 24px;
   border: 0;
   background: #fff;
@@ -4316,17 +4319,32 @@ body {
   margin: 0;
   font-size: 19px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .dc-record__estimate-form {
-  align-items: flex-end;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
   min-width: 0;
-  gap: 12px;
+  gap: 16px;
+}
+
+.dc-record__estimate-btn {
+  margin-left: auto;
+}
+
+.dc-record__estimate-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #c94135;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .dc-record__estimate-form label {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   flex-direction: row;
   align-items: center;
   min-width: 0;
@@ -4824,18 +4842,6 @@ body {
   background: transparent;
 }
 
-@media (max-width: 1320px) {
-  .dc-record__estimator {
-    grid-template-columns: minmax(190px, 0.7fr) minmax(300px, 1.3fr);
-  }
-
-  .dc-record__example {
-    grid-column: 1 / -1;
-    padding: 0;
-    border: 0;
-  }
-}
-
 @media (max-width: 1024px) {
   .dc-dash--record {
     grid-template-columns: minmax(0, 1fr);
@@ -5078,7 +5084,7 @@ body {
 
 .dc-orders__table {
   width: 100%;
-  min-width: 900px;
+  min-width: 760px;
   border-collapse: collapse;
   color: #282b33;
   font-size: 14px;
@@ -5708,9 +5714,9 @@ body {
 .dc-finance__month {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  height: 50px;
-  padding: 0 18px;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
   border: 1px solid #e4e6eb;
   border-radius: 10px;
   background: #fff;
@@ -5739,11 +5745,12 @@ body {
 .dc-finance__metric {
   display: flex;
   flex-direction: column;
-  gap: 17px;
+  gap: 10px;
   min-width: 0;
-  min-height: 145px;
-  padding: 20px 18px 17px;
-  border-radius: 15px;
+  min-height: 118px;
+  padding: 18px 20px;
+  border: 1px solid #eceef3;
+  border-radius: 14px;
   background: #fff;
 }
 
@@ -5780,21 +5787,24 @@ body {
 .dc-finance__columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
+  align-items: stretch;
+  gap: 20px;
 }
 
 .dc-finance__left-column {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   min-width: 0;
 }
 
 .dc-finance__panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: 21px 24px 16px;
-  border-radius: 15px;
+  padding: 20px 22px 18px;
+  border: 1px solid #eceef3;
+  border-radius: 14px;
   background: #fff;
 }
 
@@ -5826,7 +5836,13 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 59px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f1f3f7;
+}
+
+.dc-finance__entries li:last-child {
+  border-bottom: 0;
 }
 
 .dc-finance__entries li>div {
@@ -5864,7 +5880,7 @@ body {
   justify-content: space-between;
   gap: 14px;
   min-height: 42px;
-  margin-top: 3px;
+  margin-top: auto;
   padding-top: 14px;
   border-top: 1px solid #e7e9ee;
   color: #292c34;
@@ -6130,5 +6146,371 @@ body {
   .dc-dash__page-head .dc-dash__btn {
     width: 100%;
     justify-content: center;
+  }
+}
+
+
+/* ==========================================================================
+   DASHBOARD REVISIONS: Profile photo, status switch, simplified finance + print
+   ========================================================================== */
+.dc-record__avatar.is-custom img {
+  transform: none;
+}
+
+.dc-settings__photo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid #eceef3;
+  border-radius: 14px;
+  background: #fafbfc;
+}
+
+.dc-settings__photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dc-settings__photo-actions strong {
+  font-size: 13.5px;
+  color: var(--dash-ink);
+}
+
+.dc-settings__photo-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dc-settings__upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.dc-settings__button--ghost {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  color: #b8332c;
+  border-color: #f3d6d4;
+  background: #fff7f6;
+}
+
+.dc-orders__channel {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Order status quick switch */
+.dc-orders__switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid #f0d7a7;
+  border-radius: 999px;
+  background: #fff8ea;
+  gap: 2px;
+}
+
+.dc-orders__switch-opt.is-pending {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: #a96300;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(176, 106, 0, 0.14);
+}
+
+.dc-orders__switch-btn {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #0f7658;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dc-orders__switch-btn:hover:not(:disabled) {
+  background: #0f7658;
+  color: #fff;
+}
+
+.dc-orders__switch-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.dc-orders__status--cancelled {
+  background: #fef1f0;
+  color: #b8332c;
+}
+
+.dc-orders__actions-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dc-orders__action--primary {
+  border-color: var(--dc-red);
+  background: var(--dc-red);
+  color: var(--dc-white);
+}
+
+.dc-orders__action--primary:hover:not(:disabled) {
+  background: var(--dc-red-hover);
+  border-color: var(--dc-red-hover);
+}
+
+/* Simplified finance report + PDF/Excel export */
+.dc-finance__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.dc-finance__export-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid #e4e6eb;
+  border-radius: 10px;
+  background: #fff;
+  color: #292c34;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dc-finance__export-btn:hover:not(:disabled) {
+  border-color: #cfd3dc;
+  background: #f8f9fb;
+}
+
+.dc-finance__export-btn--primary {
+  border-color: var(--dc-red);
+  background: var(--dc-red);
+  color: #fff;
+}
+
+.dc-finance__export-btn--primary:hover:not(:disabled) {
+  border-color: var(--dc-red-hover);
+  background: var(--dc-red-hover);
+}
+
+.dc-finance__export-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dc-finance__metrics--simple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dc-finance__metric--loss {
+  border-color: #f4d3d0;
+  background: #fff6f5;
+}
+
+.dc-finance__metric--loss strong {
+  color: #b8332c;
+}
+
+.dc-finance__overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  border: 1px solid #eceef3;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.dc-finance__overview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.dc-finance__overview-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dash-ink);
+}
+
+.dc-finance__overview-head p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: #5b616e;
+}
+
+.dc-finance__status-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.dc-finance__status-pill.is-profit {
+  background: var(--dash-green-bg);
+  color: var(--dash-green);
+}
+
+.dc-finance__status-pill.is-loss {
+  background: #fef1f0;
+  color: #b8332c;
+}
+
+.dc-finance__bar {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f1f2f6;
+}
+
+.dc-finance__bar-in {
+  background: #158a63;
+  transition: width 0.35s ease;
+}
+
+.dc-finance__bar-out {
+  background: #e5534b;
+  transition: width 0.35s ease;
+}
+
+.dc-finance__bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4f5460;
+}
+
+.dc-finance__bar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dc-finance__bar-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dc-finance__bar-legend i.is-in {
+  background: #158a63;
+}
+
+.dc-finance__bar-legend i.is-out {
+  background: #e5534b;
+}
+
+.dc-finance__entries b.is-in {
+  color: #158a63;
+}
+
+.dc-finance__entries b.is-out {
+  color: #b8332c;
+}
+
+.dc-finance__print-head {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .dc-finance__metrics--simple {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .dc-finance__toolbar {
+    width: 100%;
+  }
+
+  .dc-finance__toolbar .dc-finance__month,
+  .dc-finance__export-btn {
+    flex: 1 1 auto;
+  }
+
+  .dc-orders__switch {
+    flex-wrap: wrap;
+  }
+}
+
+@media print {
+  .dc-dash__sidebar,
+  .dc-dash__menu-btn,
+  .dc-dash__scrim,
+  .dc-dash__topbar,
+  .dc-finance__heading {
+    display: none !important;
+  }
+
+  .dc-dash,
+  .dc-dash--record {
+    display: block !important;
+    background: #fff !important;
+  }
+
+  .dc-dash__main,
+  .dc-record {
+    padding: 0 !important;
+  }
+
+  .dc-finance__print-head {
+    display: block;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #1f2126;
+  }
+
+  .dc-finance__print-head h2 {
+    margin: 0 0 4px;
+    font-size: 20px;
+  }
+
+  .dc-finance__print-head p {
+    margin: 0;
+    font-size: 13px;
+    color: #4f5460;
+  }
+
+  .dc-finance__metric,
+  .dc-finance__overview,
+  .dc-finance__panel,
+  .dc-finance__sample {
+    break-inside: avoid;
+    box-shadow: none !important;
   }
 }

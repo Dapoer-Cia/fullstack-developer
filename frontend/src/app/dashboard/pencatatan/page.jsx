@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import {
   estimasiApi,
   formatApiError,
@@ -13,6 +12,7 @@ import {
 } from "@/lib/api";
 import { useAdminSession } from "../AdminSessionContext";
 import DashboardSidebar from "../DashboardSidebar";
+import ProfileAvatar from "../ProfileAvatar";
 
 function Icon({ name, size = 17 }) {
   const paths = {
@@ -274,7 +274,7 @@ export default function PencatatanPage() {
       <main className="dc-dash__main dc-record">
         <header className="dc-dash__topbar">
           <div className="dc-dash__greeting"><h1>Halo, {ownerName}!</h1><p>Selamat datang di Dapoer Cia</p></div>
-          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><span className="dc-record__avatar"><Image src="/images/ibu-eka-card.png" alt={`Foto ${ownerName}`} fill sizes="40px" /></span><span className="dc-record__owner"><strong>{ownerName}</strong><small>Pemilik</small></span></div>
+          <div className="dc-dash__actions"><button type="button" className="dc-dash__icon-btn" aria-label="Notifikasi"><Icon name="bell" size={18} /></button><ProfileAvatar ownerName={ownerName} /><span className="dc-record__owner"><strong>{ownerName}</strong><small>Pemilik</small></span></div>
         </header>
 
         <div className="dc-dash__page-head dc-record__page-head">
@@ -330,43 +330,17 @@ export default function PencatatanPage() {
                   </label>
                   <button
                     type="submit"
-                    className="dc-dash__btn dc-dash__btn--red"
+                    className="dc-dash__btn dc-dash__btn--red dc-record__estimate-btn"
                     disabled={estimateSubmitting || estimateLoading}
                   >
                     {estimateSubmitting ? "Menghitung..." : "Hitung estimasi"}
                   </button>
                 </form>
-                <aside className="dc-record__example">
-                  <strong>
-                    {estimateError
-                      ? "Perhatian estimasi"
-                      : currentEstimasi
-                        ? currentEstimasi.nama_produk ||
-                        hasilPrediksi?.produk?.nama_produk ||
-                        "Estimasi tersimpan"
-                        : "Perhitungan resep database"}
-                  </strong>
-                  <span>
-                    {estimateError ? (
-                      estimateError
-                    ) : currentEstimasi ? (
-                      <>
-                        Resep v
-                        {currentEstimasi.resep_versi ||
-                          hasilPrediksi?.resep?.versi ||
-                          1}{" "}
-                        Â· Status: {currentEstimasi.status}
-                        <br />
-                        Tersimpan di database PostgreSQL.
-                      </>
-                    ) : (
-                      <>
-                        Kebutuhan bahan dihitung langsung dari komposisi resep
-                        aktif di server.
-                      </>
-                    )}
-                  </span>
-                </aside>
+                {estimateError && (
+                  <p className="dc-record__estimate-error" role="alert">
+                    {estimateError}
+                  </p>
+                )}
               </section>
 
               <div className="dc-record__summary">
@@ -387,7 +361,7 @@ export default function PencatatanPage() {
                     }
                   >
                     {!isEstimateComplete && currentEstimasi
-                      ? `Parsial Â· belum mencakup ${incompleteItemsCount} bahan belum lengkap`
+                      ? `Parsial · belum mencakup ${incompleteItemsCount} bahan belum lengkap`
                       : "Berdasarkan harga rata-rata / acuan bahan"}
                   </small>
                 </article>

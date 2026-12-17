@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useAdminSession } from "./AdminSessionContext";
 import LogoutButton from "./LogoutButton";
+import ProfileAvatar from "./ProfileAvatar";
 
 const ICONS = {
   home: (
@@ -210,14 +211,7 @@ export default function DashboardSidebar({ active }) {
         </nav>
 
         <LogoutButton>
-          <span className="dc-record__avatar">
-            <Image
-              src="/images/ibu-eka-card.png"
-              alt={`Foto ${ownerName}`}
-              fill
-              sizes="40px"
-            />
-          </span>
+          <ProfileAvatar ownerName={ownerName} />
           <span className="dc-record__account">
             <strong>{ownerName}</strong>
             <small>Keluar</small>
